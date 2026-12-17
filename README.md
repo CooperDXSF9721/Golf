@@ -1,6 +1,6 @@
 # Cooper's Golf
 
-A 3D golf game that runs in the browser, built with [Three.js](https://threejs.org/). No build step: `index.html` is the whole game, so it works straight from GitHub Pages.
+A 3D golf game that runs in the browser, built with [Three.js](https://threejs.org/). No build step, so it works straight from GitHub Pages. The page is `index.html`, the look is in `style.css`, and all the game code is in `game.js`.
 
 ## How to play
 
@@ -19,4 +19,4 @@ Shots fly like real ones: they rise on a low line, peak late and drop down steep
 
 ## Changing the holes
 
-Each hole is one entry in the `HOLES` list near the top of the script in `index.html`. It sets the tee, the cup, the green (size, height and slope), the fairway lines, bunkers, water, hills and how windy it can get. Copy one and change the numbers to make a new hole.
+Each hole is one entry in the `HOLES` list near the top of `game.js`. It sets the tee, the cup, the green (size, height and slope), the fairway lines, bunkers, water, hills and how windy it can get. Copy one and change the numbers to make a new hole.
