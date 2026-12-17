@@ -41,6 +41,7 @@ canvas{display:block;touch-action:none}
 #pad{display:block;width:100%;height:52px;touch-action:none;cursor:crosshair;border-radius:10px;background:linear-gradient(#cfeefc,#e9f8ff 70%,#9bd67e 70%)}
 #freeCtl{position:fixed;right:12px;top:50%;transform:translateY(-50%);display:none;flex-direction:column;gap:6px}
 #freeCtl button{width:52px;padding:0}
+#cross{position:fixed;left:50%;top:50%;width:18px;height:18px;margin:-9px;display:none;pointer-events:none;background:linear-gradient(#fff,#fff) center/2px 100% no-repeat,linear-gradient(#fff,#fff) center/100% 2px no-repeat;filter:drop-shadow(0 0 1px #000)}
 button{font:700 18px Fredoka,system-ui,sans-serif;min-height:46px;min-width:46px;padding:0 14px;border:0;border-radius:13px;background:var(--card);color:var(--ink);box-shadow:0 3px 0 #0003;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 button:active{transform:translateY(2px);box-shadow:0 1px 0 #0003}
 button:focus-visible,input:focus-visible,#spin:focus-visible{outline:3px solid var(--red);outline-offset:2px}
@@ -76,7 +77,7 @@ td,th{padding:6px;border-bottom:2px solid #0001}
   <label><input type="checkbox" id="optTrail" checked> Show the shot trail</label>
   <label><input type="checkbox" id="optReplay" checked> Offer a replay after each shot</label>
   <button class="go" id="setClose">Done</button></div>
-<div id="freeCtl"><button id="fUp" aria-label="Fly up">▲</button><button id="fDn" aria-label="Fly down">▼</button><button id="fL" aria-label="Turn left">⟲</button><button id="fR" aria-label="Turn right">⟳</button><button id="fBall" aria-label="Back to the ball" style="font-size:14px">Ball</button></div>
+<div id="cross"></div><div id="freeCtl"><button id="fF" aria-label="Move forward">⇧</button><button id="fB" aria-label="Move back">⇩</button><button id="fUp" aria-label="Fly up">▲</button><button id="fDn" aria-label="Fly down">▼</button><button id="fBall" aria-label="Back to the ball" style="font-size:14px">Ball</button></div>
 <button id="replayBtn">▶ Replay shot</button>
 <div id="replayBar"><b>REPLAY</b><button id="skip">Skip</button></div>
 <div class="pill" id="dist">148 m<small>to the hole</small></div>
@@ -262,7 +263,7 @@ function clearView(){const cx=camera.position.x,cz=camera.position.z,a=[cx,cz],b
 const pos=new THREE.Vector3(),vel=new THREE.Vector3(),safe=new THREE.Vector3(),wind=new THREE.Vector3(),ZERO=new THREE.Vector3();
 let loft=0,flyT=0,overCup=false,shotT=0,rec=[],lastRec=null,replay=null,hi=0,strokes=0,scores=[],aim=0,mode='aim',ci=0,target=100,pingP=null,shotClub=CLUBS[0],shotPow=0,bounced=false,hitTrees=new Set(),sinkT=0,rollT=0;
 let spinX=0,spinY=0,shotSX=0,shotSY=0,meterT=0,meterM=0,swingT=0,swingMax=1,launched=false,aimTurn=0,drag=null,view='tee',toastT=0;
-const VIEWS={tee:'Tee',follow:'Follow',drone:'Drone',map:'Map',free:'Free cam'};
+const VIEWS={tee:'Tee',follow:'Follow',map:'Map',free:'Free cam'};
 const OPT={follow:true,trail:true,replay:true};try{Object.assign(OPT,JSON.parse(localStorage.getItem('coopersGolf.settings')||'{}'))}catch(e){}
 const $=id=>document.getElementById(id);
 const lie=()=>surf(pos.x,pos.z),lieS=()=>SURF[lie()]||SURF.fair,toHole=()=>Math.hypot(cup.x-pos.x,cup.z-pos.z);
@@ -312,10 +313,10 @@ function startHole(i){hi=i;strokes=0;trail.length=0;lastRec=null;$('replayBtn').
  setView('tee');$('card').style.display='none';ready();snapCam();
  toast(`Hole ${i+1}: ${H.name}<br><small>Par ${H.par} · ${Math.round(toHole())} m</small>`,2.5)}
 function clearPing(){pingP=null;ping.visible=false;$('pingTag').style.display='none'}
-const free={p:new THREE.Vector3(),yaw:0,pitch:-.4,turn:0,lift:0};
+const free={p:new THREE.Vector3(),yaw:0,pitch:-.4,go:0,lift:0};
 function freeHome(){free.p.set(pos.x-Math.sin(aim)*25,pos.y+18,pos.z-Math.cos(aim)*25);free.yaw=aim;free.pitch=-.45}
 function setView(v){if(v==='free'&&view!=='free')freeHome();
- view=v;$('view').textContent=VIEWS[v];$('freeCtl').style.display=v==='free'?'flex':'none'}
+ if(v!=='free'&&locked())document.exitPointerLock();fkeys.clear();view=v;$('view').textContent=VIEWS[v];$('freeCtl').style.display=v==='free'?'flex':'none';$('cross').style.display=v==='free'?'block':'none'}
 // swing: first press starts the meter, second press stops it and the club swings
 function swingPress(){if($('card').style.display==='grid')return;
  if(replay)return;if(mode==='aim'){mode='meter';meterT=0;setView('tee');$('replayBtn').style.display='none';$('meter').style.display='block';$('swing').textContent='Stop!';$('hint').style.opacity=0;return}
@@ -382,18 +383,22 @@ let ac;function sfx(f,len,type,vol){try{ac=ac||new AudioContext();const o=ac.cre
 // ================= input =================
 const cv=renderer.domElement,ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
 cv.addEventListener('contextmenu',e=>e.preventDefault());
-cv.addEventListener('pointerdown',e=>{if(replay)return;if(mode==='meter'){swingPress();return}if($('card').style.display==='grid')return;
- if(view!=='free'&&mode!=='aim')return;drag={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,a:aim,moved:false,rot:e.button===2||e.shiftKey};cv.setPointerCapture(e.pointerId)});
+const locked=()=>document.pointerLockElement===cv;
+const look2=(mx,my,k)=>{free.yaw-=mx*k;free.pitch=Math.max(-1.5,Math.min(1.2,free.pitch-my*k))};
+document.addEventListener('mousemove',e=>{if(view==='free'&&locked())look2(e.movementX,e.movementY,.0024)});
+function pingAt(x,y){ndc.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(ndc,camera);const hit=ray.intersectObject(groundMesh)[0];if(!hit)return;
+ pingP=hit.point.clone();ping.position.copy(pingP);ping.visible=true;$('pingTag').style.display='block';sfx(880,.08,'sine',.2)}
+cv.addEventListener('pointerdown',e=>{if(replay)return;
+ // free cam with a mouse: the first click grabs the mouse for looking around, later clicks ping where the crosshair points
+ if(view==='free'&&e.pointerType==='mouse'&&mode!=='meter'){if(locked()){if(mode==='aim')pingAt(innerWidth/2,innerHeight/2);return}try{const r=cv.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(err){}return}if(mode==='meter'){swingPress();return}if($('card').style.display==='grid')return;
+ if(view!=='free'&&mode!=='aim')return;drag={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,a:aim,moved:false};try{cv.setPointerCapture(e.pointerId)}catch(err){}});
 cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x;if(Math.abs(dx)>6||Math.abs(e.clientY-drag.y)>6)drag.moved=true;
- if(view==='free'){const mx=e.clientX-drag.lx,my=e.clientY-drag.ly;drag.lx=e.clientX;drag.ly=e.clientY;
-  if(drag.rot){free.yaw-=mx*.005;free.pitch=Math.max(-1.45,Math.min(.3,free.pitch-my*.005))}
-  else{const k=(free.p.y-hgt(free.p.x,free.p.z)+15)*.004,fx=Math.sin(free.yaw),fz=Math.cos(free.yaw);free.p.x+=(fz*mx+fx*my)*k;free.p.z+=(-fx*mx+fz*my)*k}return}
- if(view!=='map'&&drag.moved)aim=drag.a-dx*(view==='drone'?.005:.004)});
-cv.addEventListener('wheel',e=>{if(view!=='free')return;e.preventDefault();free.p.y=Math.max(hgt(free.p.x,free.p.z)+2,free.p.y+e.deltaY*.05)},{passive:false});
+ if(view==='free'){const mx=e.clientX-drag.lx,my=e.clientY-drag.ly;drag.lx=e.clientX;drag.ly=e.clientY;if(!locked())look2(mx,my,.005);return}
+ if(view!=='map'&&drag.moved)aim=drag.a-dx*.004});
+cv.addEventListener('wheel',e=>{if(view!=='free')return;e.preventDefault();free.p.y=Math.max(hgt(free.p.x,free.p.z)+1.5,free.p.y-e.deltaY*.05)},{passive:false});
 cv.addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;if(d.moved||view==='tee'||view==='follow'||mode!=='aim')return;
- // tap in the drone or map view drops a ping that shows distances; it does not aim or pick a club for you
- ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(ndc,camera);const hit=ray.intersectObject(groundMesh)[0];if(!hit)return;
- pingP=hit.point.clone();ping.position.copy(pingP);ping.visible=true;$('pingTag').style.display='block';sfx(880,.08,'sine',.2)});
+ // tap in the map or free cam drops a ping that shows distances; it does not aim or pick a club for you
+ if(view==='free'&&e.pointerType==='mouse')return;pingAt(e.clientX,e.clientY)});
 cv.addEventListener('pointercancel',()=>drag=null);
 [['left',1],['right',-1]].forEach(([id,d])=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();aimTurn=d});
  ['pointerup','pointerleave','pointercancel'].forEach(t=>b.addEventListener(t,()=>aimTurn=0))});
@@ -423,13 +428,13 @@ const sp=$('spin');let spinDrag=false;
 const spinAt=e=>{const r=sp.getBoundingClientRect();setSpin(((e.clientX-r.left)/r.width-.5)*2.6,-((e.clientY-r.top)/r.height-.5)*2.6)};
 sp.addEventListener('pointerdown',e=>{spinDrag=true;sp.setPointerCapture(e.pointerId);spinAt(e)});sp.addEventListener('pointermove',e=>{if(spinDrag)spinAt(e)});
 sp.addEventListener('pointerup',()=>spinDrag=false);sp.addEventListener('dblclick',()=>setSpin(0,0));
-$('view').onclick=()=>{if(mode==='meter')return;const moving=mode==='fly'||mode==='roll',order=moving?['follow','tee','drone','map','free']:['tee','drone','map','free'];
- setView(order[(order.indexOf(view)+1)%order.length]);if(view==='free')toast('Free cam: drag to fly, right-drag or ⟲ ⟳ to turn, wheel or ▲ ▼ for height',2.6);else if(!moving&&(view==='drone'||view==='map'))toast('Tap the ground to ping a spot',1.6)};
+$('view').onclick=()=>{if(mode==='meter')return;const moving=mode==='fly'||mode==='roll',order=moving?['follow','tee','map','free']:['tee','map','free'];
+ setView(order[(order.indexOf(view)+1)%order.length]);if(view==='free')toast(matchMedia('(pointer:fine)').matches?'Free cam: click to look with the mouse, WASD to move, Space up, Shift down. Click again to ping, Esc to let go':'Free cam: drag to look, use the buttons to move. Tap to ping',3.2);else if(!moving&&view==='map')toast('Tap the ground to ping a spot',1.6)};
 const saveOpt=()=>{try{localStorage.setItem('coopersGolf.settings',JSON.stringify(OPT))}catch(e){}};
 $('optFollow').checked=OPT.follow;$('optTrail').checked=OPT.trail;$('optReplay').checked=OPT.replay;
 $('optReplay').onchange=e=>{OPT.replay=e.target.checked;saveOpt();if(!OPT.replay)$('replayBtn').style.display='none'};
 $('replayBtn').onclick=startReplay;
-[['fUp','lift',1],['fDn','lift',-1],['fL','turn',1],['fR','turn',-1]].forEach(([id,k,v])=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();free[k]=v});
+[['fUp','lift',1],['fDn','lift',-1],['fF','go',1],['fB','go',-1]].forEach(([id,k,v])=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();free[k]=v});
  ['pointerup','pointerleave','pointercancel'].forEach(t=>b.addEventListener(t,()=>free[k]=0))});
 $('fBall').onclick=freeHome;$('skip').onclick=()=>endReplay();
 $('optFollow').onchange=e=>{OPT.follow=e.target.checked;saveOpt()};$('optTrail').onchange=e=>{OPT.trail=e.target.checked;saveOpt()};
@@ -437,20 +442,21 @@ $('gear').onclick=()=>{$('settings').style.display=$('settings').style.display==
 $('swing').onclick=swingPress;
 function cancelSwing(){if(mode!=='meter')return;mode='aim';$('meter').style.display='none';$('swing').textContent='Swing'}
 $('cancel').onclick=cancelSwing;
-addEventListener('keydown',e=>{if(e.repeat||e.target.tagName==='INPUT'&&e.code!=='Space')return;const k=e.key.toLowerCase();
+const FK={KeyW:'f',KeyS:'b',KeyA:'l',KeyD:'r',Space:'u',ShiftLeft:'d',ShiftRight:'d',KeyQ:'d',KeyE:'u'},fkeys=new Set();
+addEventListener('keydown',e=>{if(view==='free'&&FK[e.code]&&e.target.tagName!=='INPUT'){e.preventDefault();fkeys.add(FK[e.code]);return}},true);
+addEventListener('keyup',e=>{if(FK[e.code])fkeys.delete(FK[e.code])},true);
+addEventListener('keydown',e=>{if(view==='free'&&FK[e.code])return;if(e.repeat||e.target.tagName==='INPUT'&&e.code!=='Space')return;const k=e.key.toLowerCase();
  if(k==='arrowup'){e.preventDefault();tilt(2)}if(k==='arrowdown'){e.preventDefault();tilt(-2)}if(k==='arrowleft'||k==='a')aimTurn=1;if(k==='arrowright'||k==='d')aimTurn=-1;
  if(k==='q')club(-1);if(k==='e')club(1);if(k==='v'||k==='m')$('view').click();
  if(k==='z')setSpin(spinX-.5,spinY);if(k==='x')setSpin(spinX+.5,spinY);if(k==='r')setSpin(spinX,spinY+.5);if(k==='f')setSpin(spinX,spinY-.5);
  if(k==='w'&&mode==='aim')setTarget(target+(CLUBS[ci].put?.5:5));if(k==='s'&&mode==='aim')setTarget(target-(CLUBS[ci].put?.5:5));
  if(e.code==='Space'){e.preventDefault();swingPress()}if(k==='escape'){cancelSwing();if(replay)endReplay()}});
-addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(e.code==='Space')e.preventDefault();if(['arrowleft','arrowright','a','d'].includes(k))aimTurn=0});
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(e.code==='Space')e.preventDefault();if(view==='free'&&FK[e.code])return;if(['arrowleft','arrowright','a','d'].includes(k))aimTurn=0});
 // ================= camera =================
 const camT=new THREE.Vector3(),look=new THREE.Vector3(),lookT=new THREE.Vector3();
 function camTarget(){const bx=pos.x,bz=pos.z,by=pos.y,dx=Math.sin(aim),dz=Math.cos(aim),moving=mode==='fly'||mode==='roll';
  if(view==='free'){const cp=Math.cos(free.pitch);camT.copy(free.p);lookT.set(free.p.x+Math.sin(free.yaw)*cp*60,free.p.y+Math.sin(free.pitch)*60,free.p.z+Math.cos(free.yaw)*cp*60);return}
  if(view==='map'){const mx=(bx+cup.x)/2,mz=(bz+cup.z)/2,d=Math.hypot(cup.x-bx,cup.z-bz);camT.set(mx,d*.95+35,mz+d*.3+12);lookT.set(mx,0,mz);return}
- // drone: a little above and behind the ball, still looking down the hole
- if(view==='drone'){const g=moving?hgt(bx,bz):by;camT.set(bx-dx*20,Math.max(g,by-30)+24,bz-dz*20);lookT.set(bx+dx*80,hgt(bx+dx*80,bz+dz*80),bz+dz*80);return}
  // follow: chases the ball while it flies and rolls
  if(view==='follow'&&moving){const hs=Math.hypot(vel.x,vel.z)||1,vx=vel.x/hs,vz=vel.z/hs,back=shotClub.put?5:15;
   if(hs>.3)camT.set(bx-vx*back,Math.max(by+(shotClub.put?2.6:6),hgt(bx,bz)+3),bz-vz*back);lookT.copy(pos);return}
@@ -541,8 +547,10 @@ function frame(now){const dt=Math.min(.033,(now-last)/1000);last=now;
  if(flag){const a=flag.geometry.attributes.position,t=now/250;for(let k=0;k<a.count;k++){const x=a.getX(k);a.setZ(k,Math.sin(x*7-t)*.08*x*(.4+wind.length()/4))}a.needsUpdate=true}
  for(let k=conf.length-1;k>=0;k--){const c=conf[k],u=c.userData;u.v.y-=9*dt;c.position.addScaledVector(u.v,dt);c.rotation.x+=dt*6;c.rotation.y+=dt*4;u.t-=dt;if(u.t<0){scene.remove(c);conf.splice(k,1)}}
  if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').style.opacity=0}
- camTarget();const f=1-Math.exp(-dt*(mode==='fly'?3.5:view==='free'?14:view==='map'?2.5:view==='drone'?3:5));
- if(view==='free'){free.yaw+=free.turn*1.2*dt;free.p.y=Math.max(hgt(free.p.x,free.p.z)+2,free.p.y+free.lift*30*dt)}camera.position.lerp(camT,f);look.lerp(lookT,f);
+ camTarget();const f=1-Math.exp(-dt*(mode==='fly'?3.5:view==='map'?2.5:5));
+ if(view==='free'){const fw=(fkeys.has('f')?1:0)-(fkeys.has('b')?1:0)+free.go,st=(fkeys.has('r')?1:0)-(fkeys.has('l')?1:0),up=(fkeys.has('u')?1:0)-(fkeys.has('d')?1:0)+free.lift,
+  sy=Math.sin(free.yaw),cy=Math.cos(free.yaw),sp=28*dt;free.p.x+=(sy*fw-cy*st)*sp;free.p.z+=(cy*fw+sy*st)*sp;free.p.y=Math.max(hgt(free.p.x,free.p.z)+1.5,free.p.y+up*sp*.8);camTarget();camera.position.copy(camT);look.copy(lookT)}
+ else{camera.position.lerp(camT,f);look.lerp(lookT,f)}
  const cg=hgt(camera.position.x,camera.position.z)+1.2;if(camera.position.y<cg)camera.position.y=cg;camera.lookAt(look);
  clearView();
  renderer.render(scene,camera);requestAnimationFrame(frame)}
