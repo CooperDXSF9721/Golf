@@ -4,16 +4,15 @@ A 3D golf game that runs in the browser, built with [Three.js](https://threejs.o
 
 ## How to play
 
-- **Distance:** the slider sets how far to hit, up to the club's max range. The game picks a club and the distance to the hole for you.
-- **Swing:** press **Swing** (or **Space**) and a marker slides along the red-to-green bar. Click, tap or press Space again to stop it. Green hits your distance exactly; yellow and red go short or long. Then the club swings and hits the ball.
+- **Club and distance:** each shot starts with a suggested club. Change it with the ◀ ▶ club buttons (or **Q / E**). The slider sets how far to hit, up to that club's max range (**W / S** nudge it).
+- **Swing:** press **Swing** (or **Space**) and a marker moves up and down the power meter. The top is wide and green and the bottom is narrow and red. Stop it at the top to hit your full distance. The lower it stops, the shorter the shot. Then the club swings and hits the ball.
+- **Spin:** tap the little ball. Left or right curves the shot. The top adds topspin, so the ball rolls more. The bottom adds backspin, so it climbs higher and stops quickly, and wedges can even spin back. Double-click to reset (keys **Z / X** and **R / F**).
 - **Aim:** drag sideways on the course, or use the ◀ ▶ aim buttons or the **← →** keys.
-- **Ping:** press **Map**, then tap anywhere to drop a ping. The game aims at it, picks the right club and sets the distance.
-- **Club:** change it with the ◀ ▶ club buttons (or **Q / E**). **W / S** nudge the distance.
-- **Curve:** ↶ ↷ (or **Z / X**) bends the ball left or right in the air.
-- **Wind:** the arrow in the top corner shows which way it blows and how hard. The dotted line shows where the ball would go with no wind, so aim off to allow for it.
+- **Views:** the view button cycles through **Behind**, **High** (straight down from high above the ball) and **Map**. In High or Map, tap the ground to drop a ping. It shows how far away the spot is, whether it's uphill or downhill, and how far it is from the hole. You still pick the club and aim yourself.
+- **Wind:** the arrow in the top corner shows which way it blows and how hard. The guide only shows the start of the flight and where a plain shot would land, with no wind or spin.
 
-The big number at the top is how many meters are left to the hole. Trees that block your view turn see-through. Rough and sand make shots go shorter. Water and out of bounds cost a stroke.
+The course has hills. The ball bounces off slopes and rolls downhill, and putts break on the sloped greens (the white grid shows the slope). Rough and sand make shots go shorter. Water and out of bounds cost a stroke.
 
 ## Changing the holes
 
-Each hole is one entry in the `HOLES` list near the top of the script in `index.html`: tee, cup, green, fairway points, bunkers, water and how windy it can get. Copy one and change the numbers to make a new hole.
+Each hole is one entry in the `HOLES` list near the top of the script in `index.html`. It sets the tee, the cup, the green (size, height and slope), the fairway lines, bunkers, water, hills and how windy it can get. Copy one and change the numbers to make a new hole.
