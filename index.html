@@ -84,6 +84,7 @@ td,th{padding:6px;border-bottom:2px solid #0001}
   <div class="grp"><button id="cPrev" aria-label="Previous club">◀</button><span id="club">Driver<small>max 230 m</small></span><button id="cNext" aria-label="Next club">▶</button></div>
   <div class="grp"><label for="range"><span id="rangeL">120 m</span><input type="range" id="range" min="1" max="230" step="1" value="120"></label></div>
   <div class="grp" id="spinG"><div id="spin" tabindex="0" role="button" aria-label="Spin: tap left or right to curve, top for topspin, bottom for backspin"><div id="spinDot"></div></div><span id="spinL">No spin<small>Straight</small></span></div>
+  <div class="grp"><button id="angDn" aria-label="Lower launch angle">▼</button><span id="angL" style="width:76px">13°<small>angle</small></span><button id="angUp" aria-label="Higher launch angle">▲</button></div>
   <div class="grp"><button id="left" aria-label="Aim left">◀</button><button id="view" aria-label="Camera">Tee</button><button id="right" aria-label="Aim right">▶</button></div>
   <button id="swing">Swing</button>
 </div>
@@ -255,40 +256,54 @@ function clearView(){const cx=camera.position.x,cz=camera.position.z,a=[cx,cz],b
  trees.forEach((t,k)=>{const block=low&&(dSeg(t.x,t.z,a,b)<t.r+1.5||Math.hypot(t.x-cx,t.z-cz)<t.r+4||(aiming&&dSeg(t.x,t.z,b,c)<t.r+2));if(block!==t.hidden)setTree(k,!block)})}
 // ================= state =================
 const pos=new THREE.Vector3(),vel=new THREE.Vector3(),safe=new THREE.Vector3(),wind=new THREE.Vector3(),ZERO=new THREE.Vector3();
-let flyT=0,overCup=false,shotT=0,rec=[],lastRec=null,replay=null,hi=0,strokes=0,scores=[],aim=0,mode='aim',ci=0,target=100,pingP=null,shotClub=CLUBS[0],shotPow=0,bounced=false,hitTrees=new Set(),sinkT=0,rollT=0;
+let loft=0,flyT=0,overCup=false,shotT=0,rec=[],lastRec=null,replay=null,hi=0,strokes=0,scores=[],aim=0,mode='aim',ci=0,target=100,pingP=null,shotClub=CLUBS[0],shotPow=0,bounced=false,hitTrees=new Set(),sinkT=0,rollT=0;
 let spinX=0,spinY=0,shotSX=0,shotSY=0,meterT=0,meterM=0,swingT=0,swingMax=1,launched=false,aimTurn=0,drag=null,view='tee',toastT=0;
 const VIEWS={tee:'Tee',follow:'Follow',drone:'Drone',map:'Map'};
 const OPT={follow:true,trail:true,replay:true};try{Object.assign(OPT,JSON.parse(localStorage.getItem('coopersGolf.settings')||'{}'))}catch(e){}
 const $=id=>document.getElementById(id);
 const lie=()=>surf(pos.x,pos.z),lieS=()=>SURF[lie()]||SURF.fair,toHole=()=>Math.hypot(cup.x-pos.x,cup.z-pos.z);
 function toast(t,s=2){$('toast').innerHTML=t;$('toast').style.opacity=1;toastT=s}
-function launchV(club,p){const L=club.put?1:lieS().pow,s=club.v*p*L,a=club.deg*Math.PI/180;
+// launch angle = the club's loft plus the angle you add or take away with ▲ ▼
+const launchDeg=c=>c.put?0:Math.max(3,Math.min(70,c.deg+loft));
+function launchV(club,p){const L=club.put?1:lieS().pow,s=club.v*p*L,a=launchDeg(club)*Math.PI/180;
  return new THREE.Vector3(Math.sin(aim)*s*Math.cos(a),s*Math.sin(a),Math.cos(aim)*s*Math.cos(a))}
 // one slice of ball flight: gravity, air drag against the wind, backspin lift, a direct wind push, sideways curve
 function air(p,v,h,cv,w,lift){const rx=v.x-w.x,ry=v.y,rz=v.z-w.z,s=Math.hypot(rx,ry,rz)||1e-6,hs=Math.hypot(rx,rz)||1e-6,L=KL*lift*s;
  const ax=-K*s*rx-v.z*cv*CURV+WPUSH*w.x-L*rx*ry/hs,az=-K*s*rz+v.x*cv*CURV+WPUSH*w.z-L*rz*ry/hs,ay=-K*s*ry-G+L*hs;
  v.x+=ax*h;v.y+=ay*h;v.z+=az*h;p.addScaledVector(v,h)}
 // how far each club goes (carry + roll, flat fairway, no wind or spin) at each power
-function simTotal(c,p){if(c.put){let s=c.v*p,d=0;while(s>.02){s-=(SURF.green.roll+.25*s)/120;d+=Math.max(0,s)/120}return d}
- const q=new THREE.Vector3(0,0,0),v=new THREE.Vector3(0,c.v*p*Math.sin(c.deg*Math.PI/180),c.v*p*Math.cos(c.deg*Math.PI/180));
+const rollOut=s=>Math.max(0,(s-8.8*Math.log(1+s/8.8))/.25); // how far a ball rolls on fairway from speed s
+function simTotal(c,p,deg=c.deg){if(c.put){let s=c.v*p,d=0;while(s>.02){s-=(SURF.green.roll+.25*s)/120;d+=Math.max(0,s)/120}return d}
+ const q=new THREE.Vector3(0,0,0),v=new THREE.Vector3(0,c.v*p*Math.sin(deg*Math.PI/180),c.v*p*Math.cos(deg*Math.PI/180));
  let t=0;while(!(q.y<0&&v.y<0)){air(q,v,1/120,0,ZERO,c.spin*Math.exp(-t/SPIN_FADE));t+=1/120}let hz=v.z*Math.max(0,c.keep),d=q.z;while(hz>.05){hz-=(2.2+.25*hz)/120;d+=hz/120}return d}
 CLUBS.forEach(c=>{c.tab=[0];for(let i=1;i<=40;i++)c.tab.push(simTotal(c,i/40));c.dist=Math.round(c.tab[40])});
-function powerFor(c,d){const t=c.tab;for(let i=1;i<=40;i++)if(t[i]>=d)return(i-1+(d-t[i-1])/(t[i]-t[i-1]))/40;return 1}
+const tabs={};function tabFor(c){const g=launchDeg(c),k=c.n+g;if(!tabs[k]){const t=[0];for(let i=1;i<=40;i++)t.push(simTotal(c,i/40,g));tabs[k]=t}return tabs[k]}
+const maxD=c=>Math.round(tabFor(c)[40]);
+function powerFor(c,d){const t=tabFor(c);for(let i=1;i<=40;i++)if(t[i]>=d)return(i-1+(d-t[i-1])/(t[i]-t[i-1]))/40;return 1}
+// the power for your distance on the real ground along your aim: uphill takes more, downhill less
+const shotP=new THREE.Vector3(),shotV=new THREE.Vector3();let pCache={k:'',p:1};
+function shotPower(c,d){if(c.put)return powerFor(c,d);const k=[ci,loft,d,aim.toFixed(3),pos.x.toFixed(1),pos.z.toFixed(1),lie()].join();if(pCache.k===k)return pCache.p;
+ const total=p=>{shotP.copy(pos);shotV.copy(launchV(c,p));let t=0;
+  while(t<15&&!(shotV.y<0&&shotP.y<hgt(shotP.x,shotP.z)+R)){air(shotP,shotV,1/60,0,ZERO,c.spin*Math.exp(-t/SPIN_FADE));t+=1/60}
+  return Math.hypot(shotP.x-pos.x,shotP.z-pos.z)+rollOut(Math.hypot(shotV.x,shotV.z)*Math.max(0,c.keep))};
+ let lo=.02,hi=1;if(total(hi)<=d)lo=hi;else for(let i=0;i<14;i++){const m=(lo+hi)/2;if(total(m)<d)lo=m;else hi=m}
+ pCache={k,p:lo};return lo}
 function suggestClub(){const s=lie(),d=toHole();if(s==='green'||(s==='fringe'&&d<25))return CLUBS.length-1;
  let k=0;for(let j=0;j<CLUBS.length-1;j++)if(CLUBS[j].dist>=d)k=j;if(s==='sand'&&k<2)k=d<60?5:2;if(s==='rough'&&k===0)k=1;return k}
-function setTarget(d){const c=CLUBS[ci];target=Math.max(1,Math.min(c.dist,Math.round(d*(c.put?2:1))/(c.put?2:1)));ui()}
+function setTarget(d){const c=CLUBS[ci];target=Math.max(1,Math.min(maxD(c),Math.round(d*(c.put?2:1))/(c.put?2:1)));ui()}
 function spinText(){if(CLUBS[ci].put)return'No spin<small>Putter</small>';
  const y=spinY>.6?'Big topspin':spinY>.2?'Topspin':spinY<-.6?'Big backspin':spinY<-.2?'Backspin':'No spin',
   x=spinX<-.6?'Big left':spinX<-.2?'Curve left':spinX>.6?'Big right':spinX>.2?'Curve right':'Straight';return`${y}<small>${x}</small>`}
 function ui(){const c=CLUBS[ci],s=lie();
  $('hole').textContent=`Hole ${hi+1} of ${HOLES.length} · Par ${H.par}`;
  $('info').textContent=`Stroke ${strokes+1} · ${(SURF[s]||{n:'—'}).n}${s==='rough'||s==='sand'?' (shots go shorter)':''}`;
- $('club').innerHTML=`${c.n}<small>max ${c.dist} m</small>`;
- const r=$('range');r.max=c.dist;r.step=c.put?.5:1;r.value=target;$('rangeL').innerHTML=`Hit it ${target} m<small>of ${c.dist} m max</small>`;
+ const mx=maxD(c);$('club').innerHTML=`${c.n}<small>max ${mx} m</small>`;
+ const r=$('range');r.max=mx;r.step=c.put?.5:1;r.value=target;$('rangeL').innerHTML=`Hit it ${target} m<small>of ${mx} m max</small>`;
+ $('angL').innerHTML=c.put?'Flat<small>putter</small>':`${launchDeg(c)}°<small>${loft>0?'+'+loft:loft<0?loft:'normal'} angle</small>`;
  $('spinL').innerHTML=spinText();
  $('spinDot').style.left=(50+spinX*38)+'%';$('spinDot').style.top=(50-spinY*38)+'%';
  $('mph').textContent=Math.round(wind.length()*2.237)+' mph'}
-function ready(){if(view==='follow')setView('tee');mode='aim';rollT=0;safe.copy(pos);aim=Math.atan2(cup.x-pos.x,cup.z-pos.z);spinX=spinY=0;ci=suggestClub();setTarget(toHole());$('swing').textContent='Swing'}
+function ready(){if(view==='follow')setView('tee');mode='aim';rollT=0;safe.copy(pos);aim=Math.atan2(cup.x-pos.x,cup.z-pos.z);spinX=spinY=0;loft=0;ci=suggestClub();setTarget(toHole());$('swing').textContent='Swing'}
 function startHole(i){hi=i;strokes=0;trail.length=0;lastRec=null;$('replayBtn').style.display='none';build(i);pos.set(H.tee[0],H.th+R,H.tee[1]);vel.set(0,0,0);ball.visible=true;clearPing();
  const a=Math.random()*6.283,s=H.wind*(.35+.65*Math.random());wind.set(Math.cos(a)*s,0,Math.sin(a)*s);
  setView('tee');$('card').style.display='none';ready();snapCam();
@@ -299,7 +314,7 @@ function setView(v){view=v;$('view').textContent=VIEWS[v]}
 function swingPress(){if($('card').style.display==='grid')return;
  if(replay)return;if(mode==='aim'){mode='meter';meterT=0;setView('tee');$('replayBtn').style.display='none';$('meter').style.display='block';$('swing').textContent='Stop!';$('hint').style.opacity=0;return}
  if(mode==='meter'){const m=meterM;$('meter').style.display='none';
-  const c=CLUBS[ci],f=m>=.86?1:.5+.5*m/.86;shotPow=powerFor(c,target)*f;
+  const c=CLUBS[ci],f=m>=.86?1:.5+.5*m/.86;shotPow=shotPower(c,target)*f;
   toast(m>=.86?'Perfect!':m>=.6?'A little short':'Way short!',1.3);
   shotClub=c;shotSX=c.put?0:spinX;shotSY=c.put?0:spinY;swingMax=c.put?.25+.7*Math.min(1,shotPow*1.4):.9+1.6*shotPow;swingT=0;launched=false;mode='swing';$('swing').textContent='Swing'}}
 function hit(){if(OPT.follow&&view!=='map')setView('follow');trail.length=0;vel.copy(launchV(shotClub,shotPow));strokes++;bounced=false;hitTrees.clear();rollT=0;flyT=0;overCup=false;shotT=0;rec=[];
@@ -370,9 +385,11 @@ cv.addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;if(d.
 cv.addEventListener('pointercancel',()=>drag=null);
 [['left',1],['right',-1]].forEach(([id,d])=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();aimTurn=d});
  ['pointerup','pointerleave','pointercancel'].forEach(t=>b.addEventListener(t,()=>aimTurn=0))});
-const club=d=>{if(mode!=='aim')return;ci=(ci+d+CLUBS.length)%CLUBS.length;setTarget(Math.min(target,CLUBS[ci].dist)||toHole())};
+const club=d=>{if(mode!=='aim')return;ci=(ci+d+CLUBS.length)%CLUBS.length;setTarget(Math.min(target,maxD(CLUBS[ci]))||toHole())};
+const tilt=d=>{if(mode!=='aim'||CLUBS[ci].put)return;loft=Math.max(-10,Math.min(30,loft+d));setTarget(target)};
+$('angUp').onclick=()=>tilt(2);$('angDn').onclick=()=>tilt(-2);
 $('cPrev').onclick=()=>club(-1);$('cNext').onclick=()=>club(1);
-$('range').addEventListener('input',e=>{target=+e.target.value;$('rangeL').innerHTML=`Hit it ${target} m<small>of ${CLUBS[ci].dist} m max</small>`});
+$('range').addEventListener('input',e=>{target=+e.target.value;$('rangeL').innerHTML=`Hit it ${target} m<small>of ${maxD(CLUBS[ci])} m max</small>`});
 function setSpin(x,y){if(mode!=='aim'||CLUBS[ci].put)return;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}spinX=Math.abs(x)<.15?0:x;spinY=Math.abs(y)<.15?0:y;ui()}
 const sp=$('spin');let spinDrag=false;
 const spinAt=e=>{const r=sp.getBoundingClientRect();setSpin(((e.clientX-r.left)/r.width-.5)*2.6,-((e.clientY-r.top)/r.height-.5)*2.6)};
@@ -390,7 +407,7 @@ $('swing').onclick=swingPress;
 function cancelSwing(){if(mode!=='meter')return;mode='aim';$('meter').style.display='none';$('swing').textContent='Swing'}
 $('cancel').onclick=cancelSwing;
 addEventListener('keydown',e=>{if(e.repeat||e.target.tagName==='INPUT'&&e.code!=='Space')return;const k=e.key.toLowerCase();
- if(k==='arrowleft'||k==='a')aimTurn=1;if(k==='arrowright'||k==='d')aimTurn=-1;
+ if(k==='arrowup'){e.preventDefault();tilt(2)}if(k==='arrowdown'){e.preventDefault();tilt(-2)}if(k==='arrowleft'||k==='a')aimTurn=1;if(k==='arrowright'||k==='d')aimTurn=-1;
  if(k==='q')club(-1);if(k==='e')club(1);if(k==='v'||k==='m')$('view').click();
  if(k==='z')setSpin(spinX-.5,spinY);if(k==='x')setSpin(spinX+.5,spinY);if(k==='r')setSpin(spinX,spinY+.5);if(k==='f')setSpin(spinX,spinY-.5);
  if(k==='w'&&mode==='aim')setTarget(target+(CLUBS[ci].put?.5:5));if(k==='s'&&mode==='aim')setTarget(target-(CLUBS[ci].put?.5:5));
@@ -415,11 +432,11 @@ function snapCam(){camTarget();camera.position.copy(camT);look.copy(lookT);camer
 const tmpP=new THREE.Vector3(),tmpV=new THREE.Vector3(),proj=new THREE.Vector3();
 // the guide only shows the start of the flight and a ring where a plain shot would land: no wind, spin or curve
 function preview(){const c=CLUBS[ci];dots.forEach(d=>d.visible=false);ring.visible=false;if(mode!=='aim'&&mode!=='meter')return;
- const p=powerFor(c,target);
+ const p=shotPower(c,target);
  if(c.put){for(let k=0;k<12;k++){const o=dots[k],t=Math.min(target,12)*.5*(k+1)/12,x=pos.x+Math.sin(aim)*t,z=pos.z+Math.cos(aim)*t;o.visible=true;o.position.set(x,hgt(x,z)+.05,z);o.scale.setScalar(.04)}return}
  tmpP.copy(pos);tmpV.copy(launchV(c,p));const path=[];let n=0;
  while(n<4000&&!(tmpV.y<0&&tmpP.y<hgt(tmpP.x,tmpP.z)+R)){air(tmpP,tmpV,1/60,0,ZERO,c.spin*Math.exp(-n/60/SPIN_FADE));if(n%4===0)path.push(tmpP.clone());n++}
- const show=Math.floor(path.length*.4),st=Math.max(1,Math.ceil(show/dots.length));
+ const show=Math.floor(path.length*(path.length<70?1:.4)),st=Math.max(1,Math.ceil(show/dots.length));
  dots.forEach((o,k)=>{const q=path[k*st];if(!q||k*st>show)return;o.visible=true;o.position.copy(q);o.scale.setScalar(Math.max(.07,camera.position.distanceTo(q)/180))});
  ring.visible=true;ring.position.set(tmpP.x,hgt(tmpP.x,tmpP.z)+.12,tmpP.z);ring.scale.setScalar(Math.max(1.2,camera.position.distanceTo(tmpP)/60))}
 function tag(el,v,txt){proj.copy(v).project(camera);if(proj.z>1||Math.abs(proj.x)>1.1||Math.abs(proj.y)>1.1){el.style.visibility='hidden';return}

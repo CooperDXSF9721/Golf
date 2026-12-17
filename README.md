@@ -6,6 +6,7 @@ A 3D golf game that runs in the browser, built with [Three.js](https://threejs.o
 
 - **Club and distance:** each shot starts with a suggested club. Change it with the ◀ ▶ club buttons (or **Q / E**). The slider sets how far to hit, up to that club's max range (**W / S** nudge it).
 - **Swing:** press **Swing** (or **Space**) and a marker moves up and down the power meter. The top is wide and green and the bottom is narrow and red. Stop it at the top to hit your full distance. The lower it stops, the shorter the shot. Then the club swings and hits the ball.
+- **Launch angle:** ▲ ▼ (or the **↑ ↓** keys) raise or lower how steeply the ball takes off. Go up to pop a chip onto a raised green or over a bank, and down for a low punch under the wind. Your distance always accounts for the ground: uphill shots get more power and downhill shots less.
 - **Spin:** tap the little ball. Left or right curves the shot. The top adds topspin, so the ball rolls more. The bottom adds backspin, so it climbs higher and stops quickly, and wedges can even spin back. Double-click to reset (keys **Z / X** and **R / F**).
 - **Aim:** drag sideways on the course, or use the ◀ ▶ aim buttons or the **← →** keys.
 - **Cameras:** the camera button switches between **Tee** (behind the ball, for lining up your shot), **Drone** (a bit higher, looking down the hole) and **Map**. Once you hit, **Follow** chases the ball, and Tee stays put and watches it fly, like on TV. The ⚙ settings let you choose whether the game jumps to Follow after every shot, and turn the red shot trail on or off.
