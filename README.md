@@ -4,14 +4,15 @@ A 3D golf game that runs in the browser, built with [Three.js](https://threejs.o
 
 ## How to play
 
-- **Drag down** on the course to choose power, **drag sideways** to aim, and **let go** to hit.
-- Or use the keyboard: hold **Space** for power and let go to hit, **← →** to aim.
-- **Club:** the game picks one for you each shot. Change it with the ◀ ▶ club buttons (or **Q / E**). Drivers go far and roll; wedges go high and stop fast; the putter rolls along the ground.
-- **Curve:** ↶ ↷ (or **Z / X**) makes the ball bend left or right in the air.
+- **Distance:** the slider sets how far to hit, up to the club's max range. The game picks a club and the distance to the hole for you.
+- **Swing:** press **Swing** (or **Space**) and a marker slides along the red-to-green bar. Click, tap or press Space again to stop it. Green hits your distance exactly; yellow and red go short or long. Then the club swings and hits the ball.
+- **Aim:** drag sideways on the course, or use the ◀ ▶ aim buttons or the **← →** keys.
+- **Ping:** press **Map**, then tap anywhere to drop a ping. The game aims at it, picks the right club and sets the distance.
+- **Club:** change it with the ◀ ▶ club buttons (or **Q / E**). **W / S** nudge the distance.
+- **Curve:** ↶ ↷ (or **Z / X**) bends the ball left or right in the air.
 - **Wind:** the arrow in the top corner shows which way it blows and how hard. The dotted line shows where the ball would go with no wind, so aim off to allow for it.
-- **Map** shows the hole from above.
 
-Rough and sand make shots go shorter. Water and out of bounds cost a stroke.
+The big number at the top is how many meters are left to the hole. Trees that block your view turn see-through. Rough and sand make shots go shorter. Water and out of bounds cost a stroke.
 
 ## Changing the holes
 
