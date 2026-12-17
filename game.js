@@ -16,10 +16,20 @@ const HOLES=[
   bunkers:[[-14,-140,5],[16,-153,4.5]],water:[[0,-82,24,16]],hills:[[-35,-100,25,4],[38,-60,30,5]],wind:4.5},
  {name:'Dogleg ridge',par:4,seed:2,scale:1.25,tee:[0,0],cup:[73,-323],green:[70,-320,15,12,3,-.022,.014],fw:30,fair:[[[0,-25],[0,-180],[30,-250],[45,-272]]],
   bunkers:[[54,-300,6],[89,-331,5],[13,-200,7],[-14,-215,6]],water:[[-30,-120,12,22]],hills:[[70,-320,30,2.5],[-45,-250,40,6],[95,-200,40,7]],wind:7.5},
+ {name:'Bunker alley',par:4,seed:5,scale:1.25,tee:[0,0],cup:[-6,-310],green:[-5,-307,14,11,1,.015,.02],fw:28,fair:[[[0,-25],[-5,-275]]],
+  bunkers:[[-22,-150,7],[20,-190,7],[-20,-232,6],[18,-262,6],[-21,-300,5],[11,-318,5]],water:[],hills:[[-60,-200,40,6],[60,-120,40,5],[-5,-330,28,2]],wind:7},
  {name:'Creek crossing',par:5,seed:3,scale:1.2,tee:[0,0],cup:[-3,-458],green:[0,-455,16,13,1.5,.02,.016],fw:32,fair:[[[0,-25],[-20,-188]],[[-16,-242],[10,-385]]],
   bunkers:[[-42,-170,7],[26,-330,8],[-18,-440,5],[16,-468,5]],water:[[-15,-215,70,6],[32,-410,14,18]],hills:[[-60,-300,45,8],[60,-120,40,6],[0,-470,25,2]],wind:9},
  {name:'Island green',par:3,seed:4,scale:1.25,tee:[0,0],cup:[2,-121],green:[0,-118,11,9,.6,.012,.016],fw:0,fair:[],
   bunkers:[],water:[[0,-113,34,28]],hills:[[-40,-60,30,5],[40,-150,35,6]],wind:6},
+ {name:'Lakeside dogleg',par:4,seed:6,scale:1.25,tee:[0,0],cup:[-80,-300],green:[-78,-298,14,11,1.2,-.015,.015],fw:30,fair:[[[0,-25],[0,-170],[-30,-240],[-60,-275]]],
+  bunkers:[[18,-185,7],[-96,-310,5],[-63,-284,5]],water:[[-55,-150,30,40]],hills:[[45,-150,40,6],[-120,-260,40,7]],wind:7.5},
+ {name:'Long valley',par:5,seed:7,scale:1.2,tee:[0,0],cup:[20,-445],green:[18,-442,15,12,2,.018,-.02],fw:32,fair:[[[0,-25],[10,-200]],[[15,-235],[25,-400]]],
+  bunkers:[[-15,-215,7],[37,-428,5],[1,-455,5],[40,-250,6]],water:[[62,-300,12,25]],hills:[[-60,-250,50,10],[90,-180,50,9],[-40,-420,35,6]],wind:8},
+ {name:'Cliff top',par:4,seed:8,scale:1.25,tee:[0,0],cup:[35,-290],green:[33,-287,14,11,3.5,-.02,.018],fw:30,fair:[[[0,-25],[10,-150],[28,-245]]],
+  bunkers:[[-10,-160,7],[30,-160,6],[50,-280,5],[18,-300,5]],water:[[-40,-60,18,14]],hills:[[35,-290,30,3],[-60,-200,40,7],[80,-120,40,6]],wind:8.5},
+ {name:'Home stretch',par:4,seed:9,scale:1.3,tee:[0,0],cup:[0,-320],green:[0,-318,15,12,1,.01,-.02],fw:30,fair:[[[0,-25],[-4,-280]]],
+  bunkers:[[-20,-120,7],[22,-160,7],[-17,-326,5],[-18,-205,6]],water:[[24,-283,13,10]],hills:[[-55,-180,40,6],[55,-240,40,7]],wind:7.5},
 ];
 // stretch each layout to its full length (sizes of greens and bunkers stay the same)
 HOLES.forEach(h=>{const f=h.scale,P=p=>{p[0]*=f;p[1]*=f};P(h.tee);P(h.cup);P(h.green);h.fair.forEach(l=>l.forEach(P));h.bunkers.forEach(P);
@@ -138,7 +148,7 @@ function build(i){
  for(const[ax,az,bx,bz]of[[bounds.x0,bounds.z0,bounds.x1,bounds.z0],[bounds.x1,bounds.z0,bounds.x1,bounds.z1],[bounds.x1,bounds.z1,bounds.x0,bounds.z1],[bounds.x0,bounds.z1,bounds.x0,bounds.z0]]){
   const L=Math.hypot(bx-ax,bz-az);for(let s=0;s<L;s+=12){const p=new THREE.Mesh(pg,pm),x=ax+(bx-ax)*s/L,z=az+(bz-az)*s/L;p.position.set(x,hgt(x,z)+.6,z);course.add(p)}}
  // trees, inside the course and a forest outside it
- const line=[H.tee,[H.green[0],H.green[1]]],rnd=seeded(5+i*77);trees=[];
+ const line=[H.tee,[H.green[0],H.green[1]]],rnd=seeded(5+(H.seed-1)*77);trees=[];
  const ok=(x,z,gap)=>surf(x,z)!=='water'&&dLine(x,z,line)>gap&&dFair(x,z)>H.fw/2+8&&eGreen(x,z)>1.9&&Math.hypot(x-H.tee[0],z-H.tee[1])>14&&!H.bunkers.some(([bx,bz,r])=>Math.hypot(x-bx,z-bz)<r+4)&&
   !H.water.some(([wx,wz,rx,rz])=>((x-wx)/(rx+5))**2+((z-wz)/(rz+5))**2<1)&&!trees.some(t=>Math.hypot(t.x-x,t.z-z)<5);
  for(let k=0;k<1200&&trees.length<130;k++){const x=bounds.x0+5+rnd()*(bounds.x1-bounds.x0-10),z=bounds.z0+5+rnd()*(bounds.z1-bounds.z0-10);if(!ok(x,z,22))continue;const s=.8+rnd()*.6;trees.push({x,z,r:2.6*s,h:9*s,s,y:hgt(x,z)})}
@@ -166,6 +176,7 @@ function clearView(){const cx=camera.position.x,cz=camera.position.z,a=[cx,cz],b
 const pos=new THREE.Vector3(),vel=new THREE.Vector3(),safe=new THREE.Vector3(),wind=new THREE.Vector3(),ZERO=new THREE.Vector3();
 let loft=0,flyT=0,overCup=false,shotT=0,rec=[],lastRec=null,replay=null,hi=0,strokes=0,scores=[],aim=0,mode='aim',ci=0,target=100,pingP=null,shotClub=CLUBS[0],shotPow=0,bounced=false,hitTrees=new Set(),sinkT=0,rollT=0;
 let spinX=0,spinY=0,shotSX=0,shotSY=0,meterT=0,meterM=0,swingT=0,swingMax=1,launched=false,aimTurn=0,drag=null,view='tee',toastT=0;
+let practice=false,logs=[],shots=[],prevMode=null;
 const VIEWS={tee:'Tee',follow:'Follow',map:'Map',free:'Free cam'};
 const OPT={follow:true,trail:true,replay:true};try{Object.assign(OPT,JSON.parse(localStorage.getItem('coopersGolf.settings')||'{}'))}catch(e){}
 const $=id=>document.getElementById(id);
@@ -204,17 +215,17 @@ function spinText(){if(CLUBS[ci].put)return'No spin<small>Putter</small>';
  const y=spinY>.6?'Big topspin':spinY>.2?'Topspin':spinY<-.6?'Big backspin':spinY<-.2?'Backspin':'No spin',
   x=spinX<-.6?'Big left':spinX<-.2?'Curve left':spinX>.6?'Big right':spinX>.2?'Curve right':'Straight';return`${y}<small>${x}</small>`}
 function ui(){const c=CLUBS[ci],s=lie();
- $('hole').textContent=`Hole ${hi+1} of ${HOLES.length} · Par ${H.par}`;
+ $('hole').textContent=practice?`Practice · Hole ${hi+1} · Par ${H.par}`:`Hole ${hi+1} of ${HOLES.length} · Par ${H.par}`;if($('sc').classList.contains('open'))drawCard();
  $('info').textContent=`Stroke ${strokes+1} · ${(SURF[s]||{n:'—'}).n}${s==='rough'||s==='sand'?' (shots go shorter)':''}`;
  $('club').innerHTML=`${c.n}<small>max ${c.dist} m</small>`;drawPad();
  $('spinL').innerHTML=spinText();
  $('spinDot').style.left=(50+spinX*38)+'%';$('spinDot').style.top=(50-spinY*38)+'%';
  $('mph').textContent=Math.round(wind.length()*2.237)+' mph'}
 function ready(){if(view==='follow')setView('tee');mode='aim';rollT=0;safe.copy(pos);aim=Math.atan2(cup.x-pos.x,cup.z-pos.z);spinX=spinY=0;loft=0;ci=suggestClub();setTarget(toHole());$('swing').textContent='Swing'}
-function startHole(i){hi=i;strokes=0;trail.length=0;lastRec=null;$('replayBtn').style.display='none';build(i);pos.set(H.tee[0],H.th+R,H.tee[1]);vel.set(0,0,0);ball.visible=true;clearPing();
+function startHole(i,quiet){hi=i;strokes=0;shots=logs[i]=[];trail.length=0;lastRec=null;$('replayBtn').style.display='none';build(i);pos.set(H.tee[0],H.th+R,H.tee[1]);vel.set(0,0,0);ball.visible=true;clearPing();
  const a=Math.random()*6.283,s=H.wind*(.35+.65*Math.random());wind.set(Math.cos(a)*s,0,Math.sin(a)*s);
  setView('tee');$('card').style.display='none';ready();snapCam();
- toast(`Hole ${i+1}: ${H.name}<br><small>Par ${H.par} · ${Math.round(toHole())} m</small>`,2.5)}
+ saveRound();if(!quiet)toast(`Hole ${i+1}: ${H.name}<br><small>Par ${H.par} · ${Math.round(toHole())} m</small>`,2.5)}
 function clearPing(){pingP=null;ping.visible=false;$('pingTag').style.display='none'}
 const free={p:new THREE.Vector3(),yaw:0,pitch:-.4,go:0,lift:0};
 function freeHome(){free.p.set(pos.x-Math.sin(aim)*25,pos.y+18,pos.z-Math.cos(aim)*25);free.yaw=aim;free.pitch=-.45}
@@ -227,9 +238,9 @@ function swingPress(){if($('card').style.display==='grid')return;
   const c=CLUBS[ci],f=m>=.86?1:.5+.5*m/.86;shotPow=shotPower(c,target)*f;
   toast(m>=.86?'Perfect!':m>=.6?'A little short':'Way short!',1.3);
   shotClub=c;shotSX=c.put?0:spinX;shotSY=c.put?0:spinY;swingMax=c.put?.25+.7*Math.min(1,shotPow*1.4):.9+1.6*shotPow;swingT=0;launched=false;mode='swing';$('swing').textContent='Swing'}}
-function hit(){if(OPT.follow&&view!=='map')setView('follow');trail.length=0;vel.copy(launchV(shotClub,shotPow));strokes++;bounced=false;hitTrees.clear();rollT=0;flyT=0;overCup=false;shotT=0;rec=[];
+function hit(){if(OPT.follow&&view!=='map')setView('follow');trail.length=0;vel.copy(launchV(shotClub,shotPow));strokes++;shots.push({c:shotClub.n,d:0,r:''});bounced=false;hitTrees.clear();rollT=0;flyT=0;overCup=false;shotT=0;rec=[];
  mode=shotClub.put?'roll':'fly';if(mode==='roll')vel.y=0;sfx(shotClub.put?500:220,.12,'triangle',.25+Math.min(1,shotPow)*.4);ui()}
-function penalty(msg){shotOver();strokes++;toast(msg+'<br><small>+1 stroke, try again from your last spot</small>',2.4);vel.set(0,0,0);mode='wait';
+function penalty(msg){logEnd(msg.replace('!',''),0,true);shotOver();strokes++;toast(msg+'<br><small>+1 stroke, try again from your last spot</small>',2.4);vel.set(0,0,0);mode='wait';
  setTimeout(()=>{if(mode==='wait'){pos.copy(safe);ready();snapCam()}},1400)}
 // ================= physics =================
 function step(dt){
@@ -262,9 +273,9 @@ function step(dt){
      const a=cr>0?-.45:.45,c=Math.cos(a),sn=Math.sin(a),vx=vel.x,vz=vel.z;vel.x=(vx*c-vz*sn)*.8;vel.z=(vz*c+vx*sn)*.8;sfx(300,.08,'square',.15);toast('Lipped out!',1.2)}}
    else overCup=false;
    if((sp2<.08&&Math.hypot(ax,az)<S.roll*.9)||rollT>25){vel.set(0,0,0);if(strokes>=12){shotOver();finish();return}
-    shotOver();toast(`That went ${Math.round(Math.hypot(pos.x-safe.x,pos.z-safe.z))} m`,1.4);ready();return}}}
+    logEnd((SURF[lie()]||{n:''}).n,Math.hypot(pos.x-safe.x,pos.z-safe.z));shotOver();toast(`That went ${Math.round(Math.hypot(pos.x-safe.x,pos.z-safe.z))} m`,1.4);ready();return}}}
 }
-function sink(){shotOver();mode='sink';sinkT=0;vel.set(0,0,0);sfx(140,.25,'sine',.5);setTimeout(()=>sfx(90,.3,'sine',.4),120)}
+function sink(){logEnd('In the hole!',Math.hypot(cup.x-safe.x,cup.z-safe.z));shotOver();mode='sink';sinkT=0;vel.set(0,0,0);sfx(140,.25,'sine',.5);setTimeout(()=>sfx(90,.3,'sine',.4),120)}
 // ================= effects =================
 const conf=[];
 function particles(p,n,cols,spd,up,life,size){for(let k=0;k<n;k++){const m=new THREE.Mesh(new THREE.PlaneGeometry(size,size*.7),new THREE.MeshBasicMaterial({color:cols[k%cols.length],side:THREE.DoubleSide}));
@@ -273,13 +284,19 @@ function burst(){particles(new THREE.Vector3(cup.x,cup.y+.4,cup.z),120,['#e63946
 function splash(){particles(pos.clone(),40,['#bfe6ff','#ffffff','#7cc4f2'],3,5,1,.2)}
 // ================= end of hole =================
 const NAMES={'-3':'Albatross!','-2':'Eagle!','-1':'Birdie!','0':'Par!','1':'Bogey','2':'Double bogey'};
-function finish(){mode='done';scores[hi]=strokes;burst();
- const d=strokes-H.par,title=strokes===1?'Hole in one!':(NAMES[d]||'In the hole!'),last=hi===HOLES.length-1,
+function finish(){mode='done';scores[hi]=strokes;burst();drawCard();bump();
+ const d=strokes-H.par,title=strokes===1?'Hole in one!':(NAMES[d]||'In the hole!'),last=!practice&&hi===HOLES.length-1,
   tot=scores.reduce((a,b)=>a+(b||0),0),par=HOLES.reduce((a,b)=>a+b.par,0);
- $('cardIn').innerHTML=`<h1>${title}</h1><p>${strokes} stroke${strokes>1?'s':''} on a par ${H.par}.</p>`+
-  (last?`<table><tr><th>Hole</th><th>Par</th><th>You</th></tr>${HOLES.map((h,k)=>`<tr><td>${k+1}</td><td>${h.par}</td><td>${scores[k]??'-'}</td></tr>`).join('')}<tr><th>Total</th><th>${par}</th><th>${tot}</th></tr></table><button class="go" id="nx">Play again</button>`
-  :`<button class="go" id="nx">Next hole</button>`)+(OPT.replay&&lastRec?` <button id="rp">▶ Replay</button>`:'');
- $('card').style.display='grid';$('replayBtn').style.display='none';if($('rp'))$('rp').onclick=startReplay;const b=$('nx');b.focus();b.onclick=()=>{if(last)scores=[];startHole(last?0:hi+1)}}
+ let msg='',best=null;
+ if(last){lsSet('coopersGolf.round',null);best=lsGet('coopersGolf.best');
+  if(!best||tot<best.tot){lsSet('coopersGolf.best',{tot,par});msg=' New best round!'}else msg=` Best: ${best.tot} (${vsPar(best.tot-best.par)})`}
+ else if(!practice)lsSet('coopersGolf.round',{hi:hi+1,scores});
+ $('cardIn').innerHTML=`<h1>${title}</h1><p>${strokes} stroke${strokes>1?'s':''} on a par ${H.par}.${last?`<br><b>You shot ${tot} (${vsPar(tot-par)}).</b>${msg}`:''}</p>`+
+  (practice?'':scoreTable())+
+  (practice?`<button class="go" id="nx">Play it again</button>`:last?`<button class="go" id="nx">New round</button>`:`<button class="go" id="nx">Next hole</button>`)+
+  ` <button id="toMenu">Menu</button>`+(OPT.replay&&lastRec?` <button id="rp">▶ Replay</button>`:'');
+ $('card').style.display='grid';$('replayBtn').style.display='none';if($('rp'))$('rp').onclick=startReplay;$('toMenu').onclick=()=>openMenu(true);
+ const b=$('nx');b.focus();b.onclick=()=>{if(last){scores=[];logs=[]}startHole(practice?hi:last?0:hi+1)}}
 // ================= sound =================
 let ac;function sfx(f,len,type,vol){try{ac=ac||new AudioContext();const o=ac.createOscillator(),gn=ac.createGain();o.type=type;o.frequency.value=f;
  gn.gain.setValueAtTime(vol,ac.currentTime);gn.gain.exponentialRampToValueAtTime(.001,ac.currentTime+len);o.connect(gn).connect(ac.destination);o.start();o.stop(ac.currentTime+len)}catch(e){}}
@@ -327,6 +344,41 @@ pad.addEventListener('pointerup',()=>padDrag=false);pad.addEventListener('pointe
 $('cPrev').onclick=()=>club(-1);$('cNext').onclick=()=>club(1);
 
 function setSpin(x,y){if(mode!=='aim'||CLUBS[ci].put)return;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}spinX=Math.abs(x)<.15?0:x;spinY=Math.abs(y)<.15?0:y;ui()}
+// ================= scorecard =================
+const vsPar=d=>d===0?'even':d>0?'+'+d:''+d;
+function lsGet(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
+function lsSet(k,v){try{v===null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function saveRound(){if(!practice)lsSet('coopersGolf.round',{hi,scores})}
+// note how each shot ended, so the scorecard can list them
+function logEnd(r,d,pen){const L=shots[shots.length-1];if(!L||L.r)return;L.r=pen?r+' (+1)':r;L.d=Math.round(d);if(pen)shots.push({c:'Penalty',d:0,r:'+1 stroke'});bump();if($('sc').classList.contains('open'))drawCard()}
+function bump(){const b=$('scBtn');b.classList.remove('bump');void b.offsetWidth;b.classList.add('bump')}
+function scoreTable(){const par=HOLES.reduce((a,b)=>a+b.par,0);let tot=0,tp=0;
+ const rows=HOLES.map((h,k)=>{const sc=scores[k],live=!practice&&k===hi&&sc==null&&mode!=='done'&&strokes>0;
+  if(sc!=null){tot+=sc;tp+=h.par}const d=sc-h.par,cls=sc==null?'':d<=-2?'eagle':d===-1?'birdie':d===0?'':d===1?'bogey':'dbl';
+  return`<tr class="${k===hi&&!practice?'cur':''}"><td>${k+1}</td><td class="nm">${h.name}</td><td>${h.par}</td><td><span class="s ${cls}">${sc??(live?`<i>${strokes}</i>`:'–')}</span></td></tr>`}).join('');
+ return`<table class="sct"><tr><th>#</th><th class="nm">Hole</th><th>Par</th><th>You</th></tr>${rows}<tr class="tot"><th></th><th class="nm">Total${tp?` <small>(${vsPar(tot-tp)})</small>`:''}</th><th>${par}</th><th>${tp?tot:'–'}</th></tr></table>`}
+function drawCard(){$('scBody').innerHTML=(practice?`<p class="note">Practice holes don't go on your card.</p>`:scoreTable())+
+ `<h3>Hole ${hi+1} shots</h3>`+(shots.length?`<ol>${shots.map(q=>`<li><b>${q.c}</b>${q.d?` · ${q.d} m`:''}${q.r?` · ${q.r}`:' · …'}</li>`).join('')}</ol>`:`<p class="note">No shots yet.</p>`)}
+$('scBtn').onclick=()=>{const o=$('sc').classList.toggle('open');if(o)drawCard()};$('scClose').onclick=()=>$('sc').classList.remove('open');
+// ================= menu =================
+function openMenu(fromGame){if(mode==='menu')return;if(replay)endReplay();cancelSwing();if(view==='free')setView('tee');if(locked())document.exitPointerLock();
+ prevMode=fromGame?mode:null;mode='menu';document.body.classList.add('menu');$('sc').classList.remove('open');$('settings').style.display='none';menuPage('main')}
+function closeMenu(){document.body.classList.remove('menu');$('settings').style.display='none'}
+function play(i,pr,sc){practice=pr;scores=sc||[];logs=[];prevMode=null;closeMenu();startHole(i)}
+function menuPage(pg){const sv=lsGet('coopersGolf.round')||(hotData&&Number.isInteger(hotData.hi)?hotData:null),best=lsGet('coopersGolf.best'),par=HOLES.reduce((a,b)=>a+b.par,0);let h='';
+ if(pg==='main'){
+  if(prevMode)h+=`<button class="go big" id="mResume">Resume<small>${practice?'Practice · ':''}Hole ${hi+1} · stroke ${strokes+1}</small></button>`;
+  else if(sv&&sv.hi>0&&sv.hi<HOLES.length)h+=`<button class="go big" id="mCont">Continue round<small>Hole ${sv.hi+1} of ${HOLES.length}</small></button>`;
+  h+=`<button class="${prevMode||sv?.hi>0?'':'go '}big" id="mNew">New 9-hole round<small>Par ${par}</small></button><button class="big" id="mPrac">Practice a hole</button>
+   <div class="row"><button id="mHow">How to play</button><button id="mSet">Settings</button></div>${best?`<p class="best">Best round: ${best.tot} (${vsPar(best.tot-best.par)})</p>`:''}`}
+ if(pg==='prac')h+=`<div class="holes">${HOLES.map((q,k)=>`<button data-k="${k}"><b>${k+1}</b> ${q.name}<small>Par ${q.par} · ${Math.round(Math.hypot(q.cup[0]-q.tee[0],q.cup[1]-q.tee[1]))} m</small></button>`).join('')}</div><button id="mBack">Back</button>`;
+ if(pg==='how')h+=`<ul class="how"><li>Pick a club with ◀ ▶. Drag the shot pad: right hits farther, up hits higher.</li><li>Tap the spin ball to curve it or add top/back spin.</li><li>Aim by dragging the course or with ◀ ▶ next to the camera button.</li>
+  <li>Press <b>Swing</b>, then stop the meter in the big green part at the top.</li><li>Watch the wind arrow. Water and out of bounds cost a stroke.</li><li>Use Map or Free cam to plan, and tap the ground to ping a spot.</li><li>Your scorecard (📋) fills itself in after every shot.</li></ul><button id="mBack">Back</button>`;
+ $('menuBody').innerHTML=h;const on=(id,f)=>{const e=$(id);if(e)e.onclick=f};
+ on('mResume',()=>{mode=prevMode;prevMode=null;closeMenu()});on('mCont',()=>play(sv.hi,false,sv.scores));on('mNew',()=>play(0,false));
+ on('mPrac',()=>menuPage('prac'));on('mHow',()=>menuPage('how'));on('mBack',()=>menuPage('main'));on('mSet',()=>{$('settings').style.display='block'});
+ $('menuBody').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>play(+b.dataset.k,true));const f=$('menuBody').querySelector('button');if(f)f.focus()}
+$('menuBtn').onclick=()=>openMenu(true);
 const sp=$('spin');let spinDrag=false;
 const spinAt=e=>{const r=sp.getBoundingClientRect();setSpin(((e.clientX-r.left)/r.width-.5)*2.6,-((e.clientY-r.top)/r.height-.5)*2.6)};
 sp.addEventListener('pointerdown',e=>{spinDrag=true;sp.setPointerCapture(e.pointerId);spinAt(e)});sp.addEventListener('pointermove',e=>{if(spinDrag)spinAt(e)});
@@ -353,11 +405,12 @@ addEventListener('keydown',e=>{if(view==='free'&&FK[e.code])return;if(e.repeat||
  if(k==='q')club(-1);if(k==='e')club(1);if(k==='v'||k==='m')$('view').click();
  if(k==='z')setSpin(spinX-.5,spinY);if(k==='x')setSpin(spinX+.5,spinY);if(k==='r')setSpin(spinX,spinY+.5);if(k==='f')setSpin(spinX,spinY-.5);
  if(k==='w'&&mode==='aim')setTarget(target+(CLUBS[ci].put?.5:5));if(k==='s'&&mode==='aim')setTarget(target-(CLUBS[ci].put?.5:5));
- if(e.code==='Space'){e.preventDefault();swingPress()}if(k==='escape'){cancelSwing();if(replay)endReplay()}});
+ if(e.code==='Space'){e.preventDefault();swingPress()}if(k==='escape'){if(mode==='menu'){if(prevMode)$('mResume').click();return}cancelSwing();if(replay)endReplay()}});
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(e.code==='Space')e.preventDefault();if(view==='free'&&FK[e.code])return;if(['arrowleft','arrowright','a','d'].includes(k))aimTurn=0});
 // ================= camera =================
 const camT=new THREE.Vector3(),look=new THREE.Vector3(),lookT=new THREE.Vector3();
 function camTarget(){const bx=pos.x,bz=pos.z,by=pos.y,dx=Math.sin(aim),dz=Math.cos(aim),moving=mode==='fly'||mode==='roll';
+ if(mode==='menu'){const t=performance.now()/1000*.07;camT.set(cup.x+Math.sin(t)*95,cup.y+55,cup.z+Math.cos(t)*95);lookT.copy(cup);return}
  if(view==='free'){const cp=Math.cos(free.pitch);camT.copy(free.p);lookT.set(free.p.x+Math.sin(free.yaw)*cp*60,free.p.y+Math.sin(free.pitch)*60,free.p.z+Math.cos(free.yaw)*cp*60);return}
  if(view==='map'){const mx=(bx+cup.x)/2,mz=(bz+cup.z)/2,d=Math.hypot(cup.x-bx,cup.z-bz);camT.set(mx,d*.95+35,mz+d*.3+12);lookT.set(mx,0,mz);return}
  // follow: chases the ball while it flies and rolls
@@ -460,7 +513,8 @@ function frame(now){const dt=Math.min(.033,(now-last)/1000);last=now;
 function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.fov=camera.aspect<.8?72:55;camera.updateProjectionMatrix()}
 addEventListener('resize',()=>{resize();drawPad()});resize();
 // keep progress if the Claude preview reloads; on GitHub Pages this is skipped
-const hot=window.claude?.hot;if(hot)hot.snapshot(()=>({hi,scores}));
-const start=d=>{scores=Array.isArray(d?.scores)?d.scores:[];startHole(Number.isInteger(d?.hi)&&d.hi>=0&&d.hi<HOLES.length?d.hi:0);requestAnimationFrame(frame)};
+let hotData=null;const hot=window.claude?.hot;if(hot)hot.snapshot(()=>({hi,scores:practice?[]:scores}));
+const start=d=>{hotData=d&&Number.isInteger(d.hi)&&d.hi>=0&&d.hi<HOLES.length?d:null;const sv=lsGet('coopersGolf.round')||hotData;
+ if(sv&&Array.isArray(sv.scores)&&sv.hi<HOLES.length)scores=sv.scores;startHole(sv&&sv.hi<HOLES.length?sv.hi:0,true);openMenu(false);requestAnimationFrame(frame)};
 hot?.ready?hot.ready(start):start(hot?.data??{});
 }

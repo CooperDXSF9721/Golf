@@ -4,6 +4,10 @@ A 3D golf game that runs in the browser, built with [Three.js](https://threejs.o
 
 ## How to play
 
+The game opens on a menu. Start a **new 9-hole round** (par 36), **continue** a round you left (it's saved in the browser), or **practice** any single hole. The ☰ button brings the menu back mid-round, and Resume picks up where you were.
+
+The 📋 button slides out the **scorecard**. It fills itself in as you play: each hole's score (circles for birdies, squares for bogeys), your running total against par, and a list of every shot on the current hole with the club, distance and where it ended up. It also shows at the end of each hole. Your best full round is kept on the menu.
+
 - **Club and shot pad:** each shot starts with a suggested club. Change it with the ◀ ▶ club buttons (or **Q / E**). On the shot pad, drag right to hit farther and up for a higher launch angle (or use **W / S** and **↑ ↓**). The red arc shows the shot's shape. The distance scale never changes for a club. The shaded corner is out of reach at that angle, so the dot slides along its edge. Your distance accounts for the ground: uphill shots get more power and downhill shots less.
 - **Swing:** press **Swing** (or **Space**) and a marker moves up and down the power meter. The top is wide and green and the bottom is narrow and red. Stop it at the top to hit your full distance. The lower it stops, the shorter the shot. Then the club swings and hits the ball.
 - **Spin:** tap the little ball. Left or right curves the shot. The top adds topspin, so the ball rolls more. The bottom adds backspin, so it climbs higher and stops quickly, and wedges can even spin back. Double-click to reset (keys **Z / X** and **R / F**).

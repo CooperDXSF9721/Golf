@@ -12,7 +12,7 @@
 <body>
 <div id="hud">
   <div class="pill"><span id="hole">Hole 1 · Par 3</span><small id="info">Stroke 1</small></div>
-  <div style="display:flex;gap:8px"><div class="pill" id="wind"><svg viewBox="-10 -10 20 20" id="arrow"><path d="M0 -8 L6 2 L2 1 L2 8 L-2 8 L-2 1 L-6 2Z" fill="#3a86ff"/></svg><span><span id="mph">0 mph</span><small>wind</small></span></div><button id="gear" aria-label="Settings">⚙</button></div>
+  <div style="display:flex;gap:8px"><div class="pill" id="wind"><svg viewBox="-10 -10 20 20" id="arrow"><path d="M0 -8 L6 2 L2 1 L2 8 L-2 8 L-2 1 L-6 2Z" fill="#3a86ff"/></svg><span><span id="mph">0 mph</span><small>wind</small></span></div><button id="scBtn" aria-label="Scorecard">📋</button><button id="menuBtn" aria-label="Menu">☰</button><button id="gear" aria-label="Settings">⚙</button></div>
 </div>
 <div id="settings" role="dialog" aria-label="Settings"><h2>Settings</h2>
   <label><input type="checkbox" id="optFollow" checked> After I hit, switch to the Follow cam</label>
@@ -35,6 +35,8 @@
   <div class="grp"><button id="left" aria-label="Aim left">◀</button><button id="view" aria-label="Camera">Tee</button><button id="right" aria-label="Aim right">▶</button></div>
   <button id="swing">Swing</button>
 </div>
+<div id="sc" role="dialog" aria-label="Scorecard"><div class="scHead"><h2>Scorecard</h2><button id="scClose" aria-label="Close scorecard">✕</button></div><div id="scBody"></div></div>
+<div id="menu"><div class="menuIn"><h1>Cooper's Golf</h1><p class="sub">9 holes of 3D golf</p><div id="menuBody"></div></div></div>
 <div id="card"><div id="cardIn"></div></div>
 <script type="module" src="game.js"></script>
 </body>
