@@ -28,6 +28,7 @@ canvas{display:block;touch-action:none}
 #meter .track{position:relative;height:min(300px,42vh);margin:4px 0}
 #meter .wedge{position:absolute;inset:0;clip-path:polygon(0 0,100% 0,62% 100%,38% 100%);background:linear-gradient(#2fbf4a 0%,#2fbf4a 14%,#a6d84a 30%,#ffd23f 50%,#f4844c 72%,#e63946 100%)}
 #meter .edge{position:absolute;inset:-4px;clip-path:polygon(0 0,100% 0,63% 100%,37% 100%);background:#fff}
+#meter button{margin-top:8px;font-size:15px;min-height:40px;padding:0 10px;text-shadow:none}
 #meter i{position:absolute;left:-6px;right:-6px;height:8px;margin-top:-4px;top:100%;background:#fff;border-radius:4px;box-shadow:0 0 0 2px #17331f}
 #ctl{position:fixed;bottom:10px;left:8px;right:8px;display:flex;flex-wrap:wrap;justify-content:center;align-items:stretch;gap:8px}
 .grp{display:flex;align-items:center;background:#ffffffd8;border-radius:16px;padding:3px;gap:3px;box-shadow:0 3px 0 #0002}
@@ -49,6 +50,8 @@ button.go{background:var(--acc)}
 #view{width:96px;padding:0 6px}
 #gear{pointer-events:auto;min-width:46px;padding:0;font-size:22px}
 #settings{position:fixed;top:70px;right:10px;width:min(300px,92vw);display:none;background:var(--card);border-radius:18px;padding:16px;box-shadow:0 6px 0 #0003}
+#replayBtn{position:fixed;left:12px;bottom:84px;display:none;background:var(--acc)}
+#replayBar{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:12px;background:#000a;color:#fff;padding:6px 8px 6px 18px;border-radius:16px;font-size:20px;letter-spacing:.04em}
 #settings h2{margin:0 0 10px;font-size:20px}#settings label{display:flex;gap:10px;align-items:center;margin:0 0 12px;cursor:pointer}#settings input{width:24px;height:24px;accent-color:#2fbf4a}
 #card{position:fixed;inset:0;display:none;place-items:center;background:#0004;padding:16px}
 #card>div{background:var(--card);border-radius:22px;padding:24px 28px;text-align:center;max-width:420px;width:100%;box-shadow:0 8px 0 #0003}
@@ -56,7 +59,7 @@ button.go{background:var(--acc)}
 #card p{margin:0 0 16px}
 table{width:100%;border-collapse:collapse;margin:0 0 18px}
 td,th{padding:6px;border-bottom:2px solid #0001}
-@media(max-width:700px){#hud .pill small{font-size:12px}#dist{top:64px;font-size:20px}#hint{top:118px;font-size:13px}#meter{right:10px;width:70px;top:44%}.grp span{width:84px}.grp label{width:146px}#spinL{width:92px}}
+@media(max-width:700px){#replayBtn{bottom:196px}#hud .pill small{font-size:12px}#dist{top:64px;font-size:20px}#hint{top:118px;font-size:13px}#meter{right:10px;width:70px;top:44%}.grp span{width:84px}.grp label{width:146px}#spinL{width:92px}}
 </style>
 </head>
 <body>
@@ -67,13 +70,16 @@ td,th{padding:6px;border-bottom:2px solid #0001}
 <div id="settings" role="dialog" aria-label="Settings"><h2>Settings</h2>
   <label><input type="checkbox" id="optFollow" checked> After I hit, switch to the Follow cam</label>
   <label><input type="checkbox" id="optTrail" checked> Show the shot trail</label>
+  <label><input type="checkbox" id="optReplay" checked> Offer a replay after each shot</label>
   <button class="go" id="setClose">Done</button></div>
+<button id="replayBtn">▶ Replay shot</button>
+<div id="replayBar"><b>REPLAY</b><button id="skip">Skip</button></div>
 <div class="pill" id="dist">148 m<small>to the hole</small></div>
 <div class="tag" id="flagTag">148 m</div>
 <div class="tag" id="pingTag" style="display:none">Ping</div>
 <div id="toast"></div>
 <div id="hint">Aim, then press Swing and stop the meter at the green top</div>
-<div id="meter"><span>full power</span><div class="track"><div class="edge"></div><div class="wedge"></div><i id="mark"></i></div><span>short</span><div>click to stop!</div></div>
+<div id="meter"><span>full power</span><div class="track"><div class="edge"></div><div class="wedge"></div><i id="mark"></i></div><span>short</span><div>click to stop!</div><button id="cancel">Cancel</button></div>
 <div id="ctl">
   <div class="grp"><button id="cPrev" aria-label="Previous club">◀</button><span id="club">Driver<small>max 230 m</small></span><button id="cNext" aria-label="Next club">▶</button></div>
   <div class="grp"><label for="range"><span id="rangeL">120 m</span><input type="range" id="range" min="1" max="230" step="1" value="120"></label></div>
@@ -86,11 +92,11 @@ td,th{padding:6px;border-bottom:2px solid #0001}
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 {
 // ================= tuning =================
-const G=9.8,K=0.0028,KL=0.0024,CURV=0.05,WPUSH=0.18,R=0.11,CUPR=0.32,ROLL57=5/7;
+const G=9.8,K=0.004,KL=0.0034,SPIN_FADE=5,CURV=0.025,WPUSH=0.12,R=0.11,CUPR=0.32,ROLL57=5/7;
 const CLUBS=[ // speed m/s, launch angle, backspin lift, roll kept after landing, meter speed
- {n:'Driver',v:70,deg:9.5,spin:1,keep:.45,ms:2.1,head:'wood'},{n:'3 Wood',v:63,deg:10.5,spin:1,keep:.4,ms:2,head:'wood'},
- {n:'5 Iron',v:55,deg:14,spin:1.05,keep:.3,ms:1.8,head:'iron'},{n:'9 Iron',v:45,deg:23,spin:1.1,keep:.18,ms:1.6,head:'iron'},
- {n:'Wedge',v:40,deg:29,spin:1.15,keep:.08,ms:1.5,head:'iron'},{n:'Sand wedge',v:32,deg:40,spin:1.2,keep:0,ms:1.4,head:'iron'},
+ {n:'Driver',v:88,deg:8.5,spin:.82,keep:.6,ms:2.1,head:'wood'},{n:'3 Wood',v:79,deg:9.5,spin:.88,keep:.5,ms:2,head:'wood'},
+ {n:'5 Iron',v:67,deg:12.5,spin:.95,keep:.32,ms:1.8,head:'iron'},{n:'9 Iron',v:54,deg:20,spin:1.05,keep:.18,ms:1.6,head:'iron'},
+ {n:'Wedge',v:48,deg:26,spin:1.1,keep:.08,ms:1.5,head:'iron'},{n:'Sand wedge',v:38,deg:36,spin:1.15,keep:0,ms:1.4,head:'iron'},
  {n:'Putter',v:17,deg:0,spin:0,keep:1,put:1,ms:1.2,head:'putter'}];
 const SURF={tee:{n:'Tee box',roll:2.2,rest:.3,keep:1,pow:1},fair:{n:'Fairway',roll:2.2,rest:.3,keep:1,pow:1},
  fringe:{n:'Fringe',roll:1.4,rest:.25,keep:.9,pow:1},green:{n:'Green',roll:.8,rest:.2,keep:.85,pow:1},
@@ -249,10 +255,10 @@ function clearView(){const cx=camera.position.x,cz=camera.position.z,a=[cx,cz],b
  trees.forEach((t,k)=>{const block=low&&(dSeg(t.x,t.z,a,b)<t.r+1.5||Math.hypot(t.x-cx,t.z-cz)<t.r+4||(aiming&&dSeg(t.x,t.z,b,c)<t.r+2));if(block!==t.hidden)setTree(k,!block)})}
 // ================= state =================
 const pos=new THREE.Vector3(),vel=new THREE.Vector3(),safe=new THREE.Vector3(),wind=new THREE.Vector3(),ZERO=new THREE.Vector3();
-let hi=0,strokes=0,scores=[],aim=0,mode='aim',ci=0,target=100,pingP=null,shotClub=CLUBS[0],shotPow=0,bounced=false,hitTrees=new Set(),sinkT=0,rollT=0;
+let flyT=0,overCup=false,shotT=0,rec=[],lastRec=null,replay=null,hi=0,strokes=0,scores=[],aim=0,mode='aim',ci=0,target=100,pingP=null,shotClub=CLUBS[0],shotPow=0,bounced=false,hitTrees=new Set(),sinkT=0,rollT=0;
 let spinX=0,spinY=0,shotSX=0,shotSY=0,meterT=0,meterM=0,swingT=0,swingMax=1,launched=false,aimTurn=0,drag=null,view='tee',toastT=0;
 const VIEWS={tee:'Tee',follow:'Follow',drone:'Drone',map:'Map'};
-const OPT={follow:true,trail:true};try{Object.assign(OPT,JSON.parse(localStorage.getItem('coopersGolf.settings')||'{}'))}catch(e){}
+const OPT={follow:true,trail:true,replay:true};try{Object.assign(OPT,JSON.parse(localStorage.getItem('coopersGolf.settings')||'{}'))}catch(e){}
 const $=id=>document.getElementById(id);
 const lie=()=>surf(pos.x,pos.z),lieS=()=>SURF[lie()]||SURF.fair,toHole=()=>Math.hypot(cup.x-pos.x,cup.z-pos.z);
 function toast(t,s=2){$('toast').innerHTML=t;$('toast').style.opacity=1;toastT=s}
@@ -265,7 +271,7 @@ function air(p,v,h,cv,w,lift){const rx=v.x-w.x,ry=v.y,rz=v.z-w.z,s=Math.hypot(rx
 // how far each club goes (carry + roll, flat fairway, no wind or spin) at each power
 function simTotal(c,p){if(c.put){let s=c.v*p,d=0;while(s>.02){s-=(SURF.green.roll+.25*s)/120;d+=Math.max(0,s)/120}return d}
  const q=new THREE.Vector3(0,0,0),v=new THREE.Vector3(0,c.v*p*Math.sin(c.deg*Math.PI/180),c.v*p*Math.cos(c.deg*Math.PI/180));
- while(!(q.y<0&&v.y<0))air(q,v,1/120,0,ZERO,c.spin);let hz=v.z*Math.max(0,c.keep),d=q.z;while(hz>.05){hz-=(2.2+.25*hz)/120;d+=hz/120}return d}
+ let t=0;while(!(q.y<0&&v.y<0)){air(q,v,1/120,0,ZERO,c.spin*Math.exp(-t/SPIN_FADE));t+=1/120}let hz=v.z*Math.max(0,c.keep),d=q.z;while(hz>.05){hz-=(2.2+.25*hz)/120;d+=hz/120}return d}
 CLUBS.forEach(c=>{c.tab=[0];for(let i=1;i<=40;i++)c.tab.push(simTotal(c,i/40));c.dist=Math.round(c.tab[40])});
 function powerFor(c,d){const t=c.tab;for(let i=1;i<=40;i++)if(t[i]>=d)return(i-1+(d-t[i-1])/(t[i]-t[i-1]))/40;return 1}
 function suggestClub(){const s=lie(),d=toHole();if(s==='green'||(s==='fringe'&&d<25))return CLUBS.length-1;
@@ -283,7 +289,7 @@ function ui(){const c=CLUBS[ci],s=lie();
  $('spinDot').style.left=(50+spinX*38)+'%';$('spinDot').style.top=(50-spinY*38)+'%';
  $('mph').textContent=Math.round(wind.length()*2.237)+' mph'}
 function ready(){if(view==='follow')setView('tee');mode='aim';rollT=0;safe.copy(pos);aim=Math.atan2(cup.x-pos.x,cup.z-pos.z);spinX=spinY=0;ci=suggestClub();setTarget(toHole());$('swing').textContent='Swing'}
-function startHole(i){hi=i;strokes=0;trail.length=0;build(i);pos.set(H.tee[0],H.th+R,H.tee[1]);vel.set(0,0,0);ball.visible=true;clearPing();
+function startHole(i){hi=i;strokes=0;trail.length=0;lastRec=null;$('replayBtn').style.display='none';build(i);pos.set(H.tee[0],H.th+R,H.tee[1]);vel.set(0,0,0);ball.visible=true;clearPing();
  const a=Math.random()*6.283,s=H.wind*(.35+.65*Math.random());wind.set(Math.cos(a)*s,0,Math.sin(a)*s);
  setView('tee');$('card').style.display='none';ready();snapCam();
  toast(`Hole ${i+1}: ${H.name}<br><small>Par ${H.par} · ${Math.round(toHole())} m</small>`,2.5)}
@@ -291,26 +297,26 @@ function clearPing(){pingP=null;ping.visible=false;$('pingTag').style.display='n
 function setView(v){view=v;$('view').textContent=VIEWS[v]}
 // swing: first press starts the meter, second press stops it and the club swings
 function swingPress(){if($('card').style.display==='grid')return;
- if(mode==='aim'){mode='meter';meterT=0;$('meter').style.display='block';$('swing').textContent='Stop!';$('hint').style.opacity=0;return}
+ if(replay)return;if(mode==='aim'){mode='meter';meterT=0;setView('tee');$('replayBtn').style.display='none';$('meter').style.display='block';$('swing').textContent='Stop!';$('hint').style.opacity=0;return}
  if(mode==='meter'){const m=meterM;$('meter').style.display='none';
   const c=CLUBS[ci],f=m>=.86?1:.5+.5*m/.86;shotPow=powerFor(c,target)*f;
   toast(m>=.86?'Perfect!':m>=.6?'A little short':'Way short!',1.3);
   shotClub=c;shotSX=c.put?0:spinX;shotSY=c.put?0:spinY;swingMax=c.put?.25+.7*Math.min(1,shotPow*1.4):.9+1.6*shotPow;swingT=0;launched=false;mode='swing';$('swing').textContent='Swing'}}
-function hit(){if(OPT.follow&&view!=='map')setView('follow');trail.length=0;vel.copy(launchV(shotClub,shotPow));strokes++;bounced=false;hitTrees.clear();rollT=0;
+function hit(){if(OPT.follow&&view!=='map')setView('follow');trail.length=0;vel.copy(launchV(shotClub,shotPow));strokes++;bounced=false;hitTrees.clear();rollT=0;flyT=0;overCup=false;shotT=0;rec=[];
  mode=shotClub.put?'roll':'fly';if(mode==='roll')vel.y=0;sfx(shotClub.put?500:220,.12,'triangle',.25+Math.min(1,shotPow)*.4);ui()}
-function penalty(msg){strokes++;toast(msg+'<br><small>+1 stroke, try again from your last spot</small>',2.4);vel.set(0,0,0);mode='wait';
+function penalty(msg){shotOver();strokes++;toast(msg+'<br><small>+1 stroke, try again from your last spot</small>',2.4);vel.set(0,0,0);mode='wait';
  setTimeout(()=>{if(mode==='wait'){pos.copy(safe);ready();snapCam()}},1400)}
 // ================= physics =================
 function step(dt){
  if(mode!=='fly'&&mode!=='roll')return;const n=8,h=dt/n;
  for(let k=0;k<n;k++){
-  if(mode==='fly'){air(pos,vel,h,shotSX,wind,shotClub.spin*(1-.35*shotSY));
+  if(mode==='fly'){flyT+=h;air(pos,vel,h,shotSX,wind,shotClub.spin*(1-.35*shotSY)*Math.exp(-flyT/SPIN_FADE));
    for(let j=0;j<trees.length;j++){const t=trees[j];if(hitTrees.has(j))continue;
     if(Math.hypot(pos.x-t.x,pos.z-t.z)<t.r&&pos.y>t.y+t.h*.25&&pos.y<t.y+t.h){hitTrees.add(j);vel.multiplyScalar(.22);vel.x*=-1;vel.z*=-1;vel.y=Math.min(vel.y,0);sfx(120,.15,'sawtooth',.15);toast('Bonk! Hit a tree',1.2)}}
    const gy=hgt(pos.x,pos.z)+R;
    if(pos.y<=gy){pos.y=gy;const s=surf(pos.x,pos.z);
     if(s==='water'){sfx(90,.4,'sine',.4);splash();penalty('Splash!');return}if(s==='oob'){penalty('Out of bounds!');return}
-    if(Math.hypot(pos.x-cup.x,pos.z-cup.z)<.6){sink();return}
+    if(Math.hypot(pos.x-cup.x,pos.z-cup.z)<CUPR){sink();return}
     // bounce off the slope: the normal part bounces, the sliding part keeps some speed (spin changes how much)
     const[gx,gz]=grad(pos.x,pos.z),nl=Math.hypot(gx,1,gz),nx=-gx/nl,ny=1/nl,nz=-gz/nl,vn=vel.x*nx+vel.y*ny+vel.z*nz;
     if(vn<0){const S=SURF[s];let kp=bounced?.75:Math.max(-.08,Math.min(.95,shotClub.keep+.25*shotSY));kp*=S.keep;
@@ -325,12 +331,15 @@ function step(dt){
    pos.x+=vel.x*h;pos.z+=vel.z*h;pos.y=hgt(pos.x,pos.z)+R;
    for(const t of trees){const dx=pos.x-t.x,dz=pos.z-t.z,d=Math.hypot(dx,dz);if(d<.5*t.s+R){const nx=dx/d,nz=dz/d,vn=vel.x*nx+vel.z*nz;if(vn<0){vel.x-=1.6*vn*nx;vel.z-=1.6*vn*nz}}}
    const dc=Math.hypot(pos.x-cup.x,pos.z-cup.z),sp2=Math.hypot(vel.x,vel.z);
-   if(dc<.55&&sp2<4.5){sink();return}
-   if(dc<1.6&&sp2<3){vel.x+=(cup.x-pos.x)/dc*3.2*h;vel.z+=(cup.z-pos.z)/dc*3.2*h}
-   if((sp2<.08&&Math.hypot(ax,az)<S.roll*.9)||rollT>25){vel.set(0,0,0);if(strokes>=12){finish();return}
-    toast(`That went ${Math.round(Math.hypot(pos.x-safe.x,pos.z-safe.z))} m`,1.4);ready();return}}}
+   if(dc<CUPR){if(!overCup){overCup=true;const cx=cup.x-pos.x,cz=cup.z-pos.z,cr=sp2>1e-4?(vel.x*cz-vel.z*cx)/sp2:0,off=Math.abs(cr)/CUPR;
+     // the closer to the middle, the faster it can be going and still drop
+     if(sp2<.4+2.6*Math.sqrt(Math.max(0,1-off*off))){sink();return}
+     const a=cr>0?-.45:.45,c=Math.cos(a),sn=Math.sin(a),vx=vel.x,vz=vel.z;vel.x=(vx*c-vz*sn)*.8;vel.z=(vz*c+vx*sn)*.8;sfx(300,.08,'square',.15);toast('Lipped out!',1.2)}}
+   else overCup=false;
+   if((sp2<.08&&Math.hypot(ax,az)<S.roll*.9)||rollT>25){vel.set(0,0,0);if(strokes>=12){shotOver();finish();return}
+    shotOver();toast(`That went ${Math.round(Math.hypot(pos.x-safe.x,pos.z-safe.z))} m`,1.4);ready();return}}}
 }
-function sink(){mode='sink';sinkT=0;vel.set(0,0,0);sfx(140,.25,'sine',.5);setTimeout(()=>sfx(90,.3,'sine',.4),120)}
+function sink(){shotOver();mode='sink';sinkT=0;vel.set(0,0,0);sfx(140,.25,'sine',.5);setTimeout(()=>sfx(90,.3,'sine',.4),120)}
 // ================= effects =================
 const conf=[];
 function particles(p,n,cols,spd,up,life,size){for(let k=0;k<n;k++){const m=new THREE.Mesh(new THREE.PlaneGeometry(size,size*.7),new THREE.MeshBasicMaterial({color:cols[k%cols.length],side:THREE.DoubleSide}));
@@ -344,14 +353,14 @@ function finish(){mode='done';scores[hi]=strokes;burst();
   tot=scores.reduce((a,b)=>a+(b||0),0),par=HOLES.reduce((a,b)=>a+b.par,0);
  $('cardIn').innerHTML=`<h1>${title}</h1><p>${strokes} stroke${strokes>1?'s':''} on a par ${H.par}.</p>`+
   (last?`<table><tr><th>Hole</th><th>Par</th><th>You</th></tr>${HOLES.map((h,k)=>`<tr><td>${k+1}</td><td>${h.par}</td><td>${scores[k]??'-'}</td></tr>`).join('')}<tr><th>Total</th><th>${par}</th><th>${tot}</th></tr></table><button class="go" id="nx">Play again</button>`
-  :`<button class="go" id="nx">Next hole</button>`);
- $('card').style.display='grid';const b=$('nx');b.focus();b.onclick=()=>{if(last)scores=[];startHole(last?0:hi+1)}}
+  :`<button class="go" id="nx">Next hole</button>`)+(OPT.replay&&lastRec?` <button id="rp">▶ Replay</button>`:'');
+ $('card').style.display='grid';$('replayBtn').style.display='none';if($('rp'))$('rp').onclick=startReplay;const b=$('nx');b.focus();b.onclick=()=>{if(last)scores=[];startHole(last?0:hi+1)}}
 // ================= sound =================
 let ac;function sfx(f,len,type,vol){try{ac=ac||new AudioContext();const o=ac.createOscillator(),gn=ac.createGain();o.type=type;o.frequency.value=f;
  gn.gain.setValueAtTime(vol,ac.currentTime);gn.gain.exponentialRampToValueAtTime(.001,ac.currentTime+len);o.connect(gn).connect(ac.destination);o.start();o.stop(ac.currentTime+len)}catch(e){}}
 // ================= input =================
 const cv=renderer.domElement,ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
-cv.addEventListener('pointerdown',e=>{if(mode==='meter'){swingPress();return}if(mode!=='aim'||$('card').style.display==='grid')return;
+cv.addEventListener('pointerdown',e=>{if(replay)return;if(mode==='meter'){swingPress();return}if(mode!=='aim'||$('card').style.display==='grid')return;
  drag={x:e.clientX,y:e.clientY,a:aim,moved:false};cv.setPointerCapture(e.pointerId)});
 cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x;if(Math.abs(dx)>6)drag.moved=true;if(view!=='map'&&drag.moved)aim=drag.a-dx*(view==='drone'?.005:.004)});
 cv.addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;if(d.moved||view==='tee'||view==='follow')return;
@@ -372,16 +381,20 @@ sp.addEventListener('pointerup',()=>spinDrag=false);sp.addEventListener('dblclic
 $('view').onclick=()=>{if(mode==='meter')return;const moving=mode==='fly'||mode==='roll',order=moving?['follow','tee','drone','map']:['tee','drone','map'];
  setView(order[(order.indexOf(view)+1)%order.length]);if(!moving&&(view==='drone'||view==='map'))toast('Tap the ground to ping a spot',1.6)};
 const saveOpt=()=>{try{localStorage.setItem('coopersGolf.settings',JSON.stringify(OPT))}catch(e){}};
-$('optFollow').checked=OPT.follow;$('optTrail').checked=OPT.trail;
+$('optFollow').checked=OPT.follow;$('optTrail').checked=OPT.trail;$('optReplay').checked=OPT.replay;
+$('optReplay').onchange=e=>{OPT.replay=e.target.checked;saveOpt();if(!OPT.replay)$('replayBtn').style.display='none'};
+$('replayBtn').onclick=startReplay;$('skip').onclick=()=>endReplay();
 $('optFollow').onchange=e=>{OPT.follow=e.target.checked;saveOpt()};$('optTrail').onchange=e=>{OPT.trail=e.target.checked;saveOpt()};
 $('gear').onclick=()=>{$('settings').style.display=$('settings').style.display==='block'?'none':'block'};$('setClose').onclick=()=>$('settings').style.display='none';
 $('swing').onclick=swingPress;
+function cancelSwing(){if(mode!=='meter')return;mode='aim';$('meter').style.display='none';$('swing').textContent='Swing'}
+$('cancel').onclick=cancelSwing;
 addEventListener('keydown',e=>{if(e.repeat||e.target.tagName==='INPUT'&&e.code!=='Space')return;const k=e.key.toLowerCase();
  if(k==='arrowleft'||k==='a')aimTurn=1;if(k==='arrowright'||k==='d')aimTurn=-1;
  if(k==='q')club(-1);if(k==='e')club(1);if(k==='v'||k==='m')$('view').click();
  if(k==='z')setSpin(spinX-.5,spinY);if(k==='x')setSpin(spinX+.5,spinY);if(k==='r')setSpin(spinX,spinY+.5);if(k==='f')setSpin(spinX,spinY-.5);
  if(k==='w'&&mode==='aim')setTarget(target+(CLUBS[ci].put?.5:5));if(k==='s'&&mode==='aim')setTarget(target-(CLUBS[ci].put?.5:5));
- if(e.code==='Space'){e.preventDefault();swingPress()}});
+ if(e.code==='Space'){e.preventDefault();swingPress()}if(k==='escape'){cancelSwing();if(replay)endReplay()}});
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(e.code==='Space')e.preventDefault();if(['arrowleft','arrowright','a','d'].includes(k))aimTurn=0});
 // ================= camera =================
 const camT=new THREE.Vector3(),look=new THREE.Vector3(),lookT=new THREE.Vector3();
@@ -405,7 +418,7 @@ function preview(){const c=CLUBS[ci];dots.forEach(d=>d.visible=false);ring.visib
  const p=powerFor(c,target);
  if(c.put){for(let k=0;k<12;k++){const o=dots[k],t=Math.min(target,12)*.5*(k+1)/12,x=pos.x+Math.sin(aim)*t,z=pos.z+Math.cos(aim)*t;o.visible=true;o.position.set(x,hgt(x,z)+.05,z);o.scale.setScalar(.04)}return}
  tmpP.copy(pos);tmpV.copy(launchV(c,p));const path=[];let n=0;
- while(n<4000&&!(tmpV.y<0&&tmpP.y<hgt(tmpP.x,tmpP.z)+R)){air(tmpP,tmpV,1/60,0,ZERO,c.spin);if(n%4===0)path.push(tmpP.clone());n++}
+ while(n<4000&&!(tmpV.y<0&&tmpP.y<hgt(tmpP.x,tmpP.z)+R)){air(tmpP,tmpV,1/60,0,ZERO,c.spin*Math.exp(-n/60/SPIN_FADE));if(n%4===0)path.push(tmpP.clone());n++}
  const show=Math.floor(path.length*.4),st=Math.max(1,Math.ceil(show/dots.length));
  dots.forEach((o,k)=>{const q=path[k*st];if(!q||k*st>show)return;o.visible=true;o.position.copy(q);o.scale.setScalar(Math.max(.07,camera.position.distanceTo(q)/180))});
  ring.visible=true;ring.position.set(tmpP.x,hgt(tmpP.x,tmpP.z)+.12,tmpP.z);ring.scale.setScalar(Math.max(1.2,camera.position.distanceTo(tmpP)/60))}
@@ -420,12 +433,44 @@ function club3d(dt){const show=mode==='aim'||mode==='meter'||mode==='swing'||((m
  else if(mode==='meter')a=.05*Math.sin(performance.now()/120);
  const L=c.put?.95:SH,dx=Math.sin(aim),dz=Math.cos(aim),sc=L/SH,side=c.put?.35:.6,tilt=-Math.asin(side/L),b=launched?safe:pos;
  clubG.scale.setScalar(sc);clubG.position.set(b.x-dx*.14+Math.cos(aim)*side,b.y-R+L*Math.cos(tilt)+.05,b.z-dz*.14-Math.sin(aim)*side);clubG.rotation.set(a,aim,tilt)}
+// ================= replay =================
+function shotOver(){if(rec.length>3){lastRec={pts:rec,putt:!!shotClub.put};if(OPT.replay&&mode!=='done')$('replayBtn').style.display='block'}rec=[]}
+const rpPos=new THREE.Vector3();
+function sampleRec(t){const P=lastRec.pts;let i=1;while(i<P.length-1&&P[i][0]<t)i++;const a=P[i-1],b=P[i],u=Math.max(0,Math.min(1,(t-a[0])/((b[0]-a[0])||1)));
+ return[rpPos.set(a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u,a[3]+(b[3]-a[3])*u),i]}
+// cinematic cameras are placed along the shot: behind the hitter, off to the side, at the landing spot, then a low chase
+function startReplay(){if(!lastRec||replay||mode==='fly'||mode==='roll'||mode==='swing'||mode==='meter')return;
+ const P=lastRec.pts,T=P[P.length-1][0];let land=P.findIndex((q,i)=>i>4&&q[2]-hgt(q[1],q[3])<R+.08);if(land<0)land=P.length-1;
+ const s=P[0],e=P[land],tl=e[0],dx=e[1]-s[1],dz=e[3]-s[3],L=Math.hypot(dx,dz)||1,ux=dx/L,uz=dz/L,rx=-uz,rz=ux,apex=Math.max(...P.map(q=>q[2]-s[2]));
+ const at=(x,z,up)=>new THREE.Vector3(x,Math.max(hgt(x,z)+2,up),z);let cams;
+ if(lastRec.putt||apex<2)cams=[{until:T*.4,p:at(s[1]-ux*3+rx*1.2,s[3]-uz*3+rz*1.2,s[2]+1.2)},{until:1e9,follow:1}];
+ else cams=[{until:tl*.2,p:at(s[1]-ux*7+rx*2.5,s[3]-uz*7+rz*2.5,s[2]+1.6)},
+  {until:tl*.62,p:at(s[1]+dx*.5+rx*(L*.3+25),s[3]+dz*.5+rz*(L*.3+25),s[2]+apex*.5)},
+  {until:tl+1.3,p:at(e[1]+ux*30+rx*9,e[3]+uz*30+rz*9,e[2]+4)},{until:1e9,follow:1}];
+ replay={t:0,T,cams,cam:-1,card:$('card').style.display};$('card').style.display='none';$('replayBtn').style.display='none';
+ $('ctl').style.visibility='hidden';$('replayBar').style.display='flex';$('dist').style.visibility='hidden';$('flagTag').style.visibility='hidden';$('pingTag').style.display='none';ball.visible=true;dots.forEach(d=>d.visible=false);ring.visible=false;clubG.visible=false}
+function endReplay(){if(!replay)return;const r=replay;replay=null;$('ctl').style.visibility='';$('replayBar').style.display='none';$('dist').style.visibility='';
+ trail.length=0;lastRec.pts.forEach(q=>trail.push(new THREE.Vector3(q[1],q[2],q[3])));
+ if(r.card==='grid'){$('card').style.display='grid';ball.visible=false}else if(OPT.replay)$('replayBtn').style.display='block';snapCam()}
+function replayFrame(dt){const r=replay;r.t+=dt;const[b,i]=sampleRec(r.t),P=lastRec.pts;
+ ball.position.copy(b);const cd=camera.position.distanceTo(b),bs=Math.max(1,cd/35);ball.scale.setScalar(bs);
+ const gy=hgt(b.x,b.z);blob.position.set(b.x,gy+.05,b.z);blob.scale.setScalar(bs*Math.max(.4,1-(b.y-gy)/30));
+ trail.length=0;for(let k=0;k<=i&&k<P.length;k++)trail.push(new THREE.Vector3(P[k][1],P[k][2],P[k][3]));trail.push(b.clone());drawTrail();
+ let c=r.cams.findIndex(q=>r.t<q.until);if(c<0)c=r.cams.length-1;const cam=r.cams[c];
+ if(cam.follow){const q=P[Math.max(0,i-3)],vx=b.x-q[1],vz=b.z-q[3],l=Math.hypot(vx,vz)||1;camT.set(b.x-vx/l*7,Math.max(b.y+2.5,hgt(b.x,b.z)+2),b.z-vz/l*7);
+  if(c!==r.cam)camera.position.copy(camT);else camera.position.lerp(camT,1-Math.exp(-dt*4))}
+ else if(c!==r.cam)camera.position.copy(cam.p);
+ if(c!==r.cam)look.copy(b);else look.lerp(b,1-Math.exp(-dt*10));r.cam=c;camera.lookAt(look);
+ if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').style.opacity=0}
+ if(r.t>r.T+1.2)endReplay()}
 // ================= loop =================
 let last=performance.now();
 function frame(now){const dt=Math.min(.033,(now-last)/1000);last=now;
+ if(replay){replayFrame(dt);renderer.render(scene,camera);requestAnimationFrame(frame);return}
  if(mode==='aim')aim+=aimTurn*(CLUBS[ci].put?.5:.9)*dt;
  if(mode==='meter'){meterT+=dt;meterM=.5-.5*Math.cos(meterT*CLUBS[ci].ms*Math.PI);$('mark').style.top=(100-100*meterM)+'%'}
  const px=pos.x,pz=pos.z;step(dt);club3d(dt);
+ if(mode==='fly'||mode==='roll'){shotT+=dt;if(rec.length<5000)rec.push([shotT,pos.x,pos.y,pos.z])}
  if(mode==='sink'){sinkT+=dt;pos.x+=(cup.x-pos.x)*Math.min(1,dt*12);pos.z+=(cup.z-pos.z)*Math.min(1,dt*12);pos.y=cup.y+R-sinkT*1.2;if(sinkT>.45){ball.visible=false;finish()}}
  ball.position.copy(pos);const ml=Math.hypot(pos.x-px,pos.z-pz);
  if(ml>1e-5&&mode==='roll')ball.rotateOnWorldAxis(new THREE.Vector3((pos.z-pz)/ml,0,-(pos.x-px)/ml),ml/R);

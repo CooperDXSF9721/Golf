@@ -10,9 +10,11 @@ A 3D golf game that runs in the browser, built with [Three.js](https://threejs.o
 - **Aim:** drag sideways on the course, or use the ◀ ▶ aim buttons or the **← →** keys.
 - **Cameras:** the camera button switches between **Tee** (behind the ball, for lining up your shot), **Drone** (a bit higher, looking down the hole) and **Map**. Once you hit, **Follow** chases the ball, and Tee stays put and watches it fly, like on TV. The ⚙ settings let you choose whether the game jumps to Follow after every shot, and turn the red shot trail on or off.
 - **Pings:** in Drone or Map, tap the ground to drop a ping. It shows how far away the spot is, whether it's uphill or downhill, and how far it is from the hole. You still pick the club and aim yourself.
+- **Replay:** after a shot, press **▶ Replay shot** to watch it again. The camera cuts from behind the hitter to the side, then to the landing spot, then follows the ball. **Skip** (or **Esc**) ends it. You can turn replays off in ⚙ settings.
+- **Cancel a swing:** while the power meter is up, press **Cancel** (or **Esc**) to go back and change your shot. The camera always goes back to the Tee cam when the meter comes up.
 - **Wind:** the arrow in the top corner shows which way it blows and how hard. The guide only shows the start of the flight and where a plain shot would land, with no wind or spin.
 
-The course has hills. The ball bounces off slopes and rolls downhill, and putts break on the sloped greens (the white grid shows the slope). Rough and sand make shots go shorter. Water and out of bounds cost a stroke.
+Shots fly like real ones: they rise on a low line, peak late and drop down steeply. A good drive carries about 270 m and rolls to about 300 m. The ball only drops in the hole if it rolls over it slowly enough. Fast or glancing putts can lip out. The course has hills. The ball bounces off slopes and rolls downhill, and putts break on the sloped greens (the white grid shows the slope). Rough and sand make shots go shorter. Water and out of bounds cost a stroke.
 
 ## Changing the holes
 
